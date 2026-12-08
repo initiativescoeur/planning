@@ -23,7 +23,8 @@
     { id: 'centree', nom: 'Centrée', desc: 'Tout empilé et centré. Idéal sur téléphone.' },
     { id: 'bandeau', nom: 'Bandeau', desc: 'Nom et titre sur une ligne, coordonnées en ligne. Large et sobre.' },
     { id: 'compacte', nom: 'Compacte', desc: 'Trois lignes pour les réponses et les échanges rapides.' },
-    { id: 'texte', nom: 'Texte seul', desc: 'Aucune image : passe partout, même en texte brut.' }
+    { id: 'texte', nom: 'Texte seul', desc: 'Aucune image : passe partout, même en texte brut.' },
+    { id: 'telephone', nom: 'iPhone', desc: 'Simple, sans tableau, avec une bannière qui change à distance.' }
   ];
 
   function esc(s) {
@@ -58,7 +59,8 @@
       INK: dark ? '#EDEDED' : (s.style.encre || '#1C1B1D'),
       GREY: dark ? '#B8B8B8' : '#5F5F5F',
       LIGHT: dark ? '#9A9A9A' : '#8A8A8A',
-      base: (opts && opts.base) || BASE
+      base: (opts && opts.base) || BASE,
+      personne: (opts && opts.personne) || null
     };
   }
 
@@ -149,20 +151,31 @@
       `</td></tr></table></td></tr>`;
   }
 
-  function banniere(c, campagnes, align) {
+  /* Où pointe la bannière.
+     - personne connue (mode équipe) : image et lien « vivants » propres à la personne (live/<id>.png et .html),
+       remplacés à chaque publication et chaque matin : la bannière change même dans un mail déjà envoyé ;
+     - sinon : bannière du jour commune (actu/) ou bannière d'une actualité précise. */
+  function sourceBanniere(c, campagnes, toujours) {
     const a = c.s.actu || {};
-    if (!a.mode || a.mode === 'aucune') return '';
-    let src, href, alt;
-    if (a.mode === 'auto') {
-      src = c.base + 'actu/banniere.png'; href = c.base + 'actu/'; alt = "L'actualité d'Initiatives-Cœur";
-    } else {
-      const camp = (campagnes || []).find(x => x.id === a.id);
-      if (!camp) return '';
-      src = c.base + 'actu/bannieres/' + camp.id + '.png'; href = urlHref(camp.lien); alt = camp.titre;
+    const aucune = !a.mode || a.mode === 'aucune';
+    if (c.personne) {
+      if (aucune && !toujours) return null;
+      return { src: c.base + 'live/' + c.personne + '.png', href: c.base + 'live/' + c.personne + '.html', alt: "L'actualité d'Initiatives-Cœur" };
     }
+    if (aucune) return null;
+    if (a.mode === 'auto') return { src: c.base + 'actu/banniere.png', href: c.base + 'actu/', alt: "L'actualité d'Initiatives-Cœur" };
+    const camp = (campagnes || []).find(x => x.id === a.id);
+    if (!camp) return null;
+    return { src: c.base + 'actu/bannieres/' + camp.id + '.png', href: urlHref(camp.lien), alt: camp.titre };
+  }
+
+  function banniere(c, campagnes, align) {
+    const b = sourceBanniere(c, campagnes, false);
+    if (!b) return '';
+    const a = c.s.actu || {};
     const w = parseInt(a.largeur, 10) || 420, h = Math.round(w * 184 / 920);
     return `<tr><td colspan="3" style="padding:14px 0 0 0;${align === 'center' ? 'text-align:center;' : ''}">` +
-      `<a href="${attr(href)}" style="text-decoration:none;"><img src="${attr(src)}" width="${w}" height="${h}" alt="${attr(alt)}" style="display:${align === 'center' ? 'inline-block' : 'block'};border:0;outline:none;width:${w}px;max-width:100%;height:auto;border-radius:8px;"></a></td></tr>`;
+      `<a href="${attr(b.href)}" style="text-decoration:none;"><img src="${attr(b.src)}" width="${w}" height="${h}" alt="${attr(b.alt)}" style="display:${align === 'center' ? 'inline-block' : 'block'};border:0;outline:none;width:${w}px;max-width:100%;height:auto;border-radius:8px;"></a></td></tr>`;
   }
 
   function mentions(c) {
@@ -253,6 +266,20 @@
         rows + (res ? `<tr><td style="padding:6px 0 0 0;font-family:${c.F};font-size:${c.t.txt - 1}px;line-height:18px;">${res}</td></tr>` : '') +
         `${extras(c, camps)}</table>`;
     }
+  };
+
+  RENDU.telephone = function (c, camps) {
+    const p = c.s.profil, lh = Math.round(c.t.txt * 1.5);
+    const lignes = [contactInline(c, '·', ['tel', 'fixe']), contactInline(c, '·', ['mail']), contactInline(c, '·', ['web'])].filter(Boolean);
+    let h = `<div style="font-family:${c.F};font-size:${c.t.txt}px;line-height:${lh}px;color:${c.INK};">`;
+    h += `<div style="font-size:${c.t.nom}px;line-height:${Math.round(c.t.nom * 1.3)}px;font-weight:bold;color:${c.INK};">${esc(p.nom)}</div>`;
+    if (p.titre) h += `<div style="color:${c.GREY};">${esc(p.titre)}</div>`;
+    if (lignes.length) h += `<div style="padding-top:6px;">${lignes.join('<br>')}</div>`;
+    if (c.s.style.logo !== false) h += `<div style="padding-top:10px;">${logo(c, 116)}</div>`;
+    const b = sourceBanniere(c, camps, true);
+    if (b) h += `<div style="padding-top:10px;"><a href="${attr(b.href)}" style="text-decoration:none;"><img src="${attr(b.src)}" width="300" height="60" alt="${attr(b.alt)}" style="display:block;border:0;outline:none;width:300px;max-width:100%;height:auto;border-radius:6px;"></a></div>`;
+    else if (c.s.accroche && c.s.accroche.on && c.s.accroche.texte) h += `<div style="padding-top:8px;font-size:${Math.max(11, c.t.txt - 1)}px;font-style:italic;color:${c.A};">&#10084;&#65038;&nbsp;${esc(c.s.accroche.texte)}</div>`;
+    return h + '</div>';
   };
 
   function rendre(s, campagnes, opts) {

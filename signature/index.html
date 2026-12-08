@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Studio signature · Initiatives-Cœur</title>
-<link rel="icon" href="img/r/rouge-instagram.png">
+<link rel="icon" href="img/app-180.png">
+<link rel="apple-touch-icon" href="img/app-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Signatures">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f3f0">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
 <style>
@@ -133,6 +140,8 @@ details.admin summary{cursor:pointer;padding:12px 0;font-weight:600}
 .client li{margin:0 0 7px}
 kbd{font-family:inherit;font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px;border:1px solid #e2ded9}
 code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
+.vadrouille{border:1.5px solid var(--rouge);border-radius:14px;padding:14px 14px 16px;background:#fffafa;margin:0 0 6px}
+.apercuIphone{border:1px solid var(--ligne);border-radius:12px;padding:14px;background:#fff;max-width:340px;overflow:hidden}
 .modale{position:fixed;inset:0;background:rgba(20,18,18,.55);display:grid;place-items:center;z-index:60;padding:16px}
 .modale[hidden]{display:none}
 .boite{background:#fff;border-radius:18px;padding:18px 20px;width:min(400px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -378,6 +387,14 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
       <div id="eqVide" style="display:none"><p>L'espace équipe est vide.</p><button class="btn primaire" id="eqVideBtn">M'ajouter avec ma signature actuelle</button></div>
 
       <div id="eqListe" style="display:none">
+        <div class="vadrouille">
+          <h3 style="margin-top:0">En vadrouille</h3>
+          <p class="note" style="text-align:left;margin:0 0 10px">Change la bannière ou la variante d'une personne, ou de toute l'équipe, depuis ton iPhone. Sur iPhone la bannière change aussitôt, sur Mac la signature arrive dans la minute.</p>
+          <label class="champ"><span>Pour</span><select id="vaPour"></select></label>
+          <label class="champ"><span>Bannière</span><select id="vaBanniere"></select></label>
+          <label class="champ"><span>Variante d'équipe</span><select id="vaVariante"></select></label>
+          <button class="btn primaire" id="vaPublier" style="width:100%;justify-content:center">Publier maintenant</button>
+        </div>
         <h3>Équipe</h3>
         <div id="eqPersonnes"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0">
@@ -398,6 +415,10 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
           <button class="btn petit" id="eqAppliquer">Appliquer ce modèle et ce style à tous</button>
           <button class="btn petit" id="eqPublierTout">Publier toutes les signatures</button>
         </div>
+        <h3>Variantes d'équipe</h3>
+        <p class="note" style="text-align:left;margin:0 0 8px">Enregistre le modèle et le style affichés (bannière, bouton, couleurs…) sous un nom, par exemple « Salon nautique » ou « Jour de course », pour les appliquer en un geste depuis « En vadrouille ». Les coordonnées de chacun ne changent pas.</p>
+        <div id="eqVariantes"></div>
+        <div style="display:flex;gap:8px"><input type="text" id="eqVarianteNom" placeholder="Nom de la variante" style="flex:1;min-width:0;height:34px;border:1px solid var(--ligne);border-radius:9px;padding:0 10px"><button class="btn petit" id="eqVarianteEnregistrer">Enregistrer</button></div>
 
         <h3 id="eqMac">Mise à jour automatique sur un Mac</h3>
         <p style="margin:0 0 8px;font-size:13px">Une seule fois par Mac. Ensuite, chaque publication arrive dans Mail en une minute environ : Mail se relance tout seul, seulement quand aucun message n'est en cours de rédaction.</p>
@@ -414,7 +435,14 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
             <textarea id="eqCommande" readonly rows="4" style="width:100%;margin-top:6px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--ligne);border-radius:9px;padding:8px;resize:vertical"></textarea>
             <button class="btn petit primaire" id="eqCopierCommande" style="margin-top:6px">Copier la commande</button></li>
         </ol>
-        <p class="note" style="text-align:left;margin-top:12px"><b>iPhone :</b> sa signature ne peut pas être pilotée à distance. Colle une fois la version « Compacte » avec la bannière automatique (Copier la signature, puis Réglages › Apps › Mail › Signature) : la bannière suivra l'actualité, le reste restera tel quel.</p>
+        <h3>Sur l'iPhone</h3>
+        <ol style="padding-left:18px;margin:0 0 8px;font-size:13px">
+          <li>Sur l'iPhone de la personne, ouvre ce studio dans Safari et choisis-la en haut (« Signature de »).</li>
+          <li><button class="btn petit primaire" id="eqCopierIphone">Copier la signature iPhone</button></li>
+          <li><b>Réglages › Apps › Mail › Signature</b> : efface l'ancienne, appuie longuement, puis <b>Coller</b>.</li>
+        </ol>
+        <div class="apercuIphone"><div id="eqApercuIphone"></div></div>
+        <p class="note" style="text-align:left;margin:8px 0 0">Une seule fois par iPhone. Ensuite, tout ce que tu changes avec « En vadrouille » (bannière, actualité) apparaît dans les mails envoyés de l'iPhone, sans rien recoller. Le nom, la fonction et les coordonnées sont à recoller seulement s'ils changent.</p>
       </div>
 
       <details class="client" style="margin-top:18px"><summary>Installer à la main (copier-coller), sans mise à jour automatique</summary>

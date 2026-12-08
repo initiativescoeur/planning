@@ -56,4 +56,23 @@ fetch('campagnes.json', {{cache: 'no-store'}}).then(r => r.json()).then(d => {{
 </script></head>
 <body style="font-family:Helvetica,Arial,sans-serif"><p><a href="{lien}">{html.escape(c['titre'])}</a></p></body></html>
 """, encoding="utf-8")
+# Bannières « vivantes » de chaque personne (live/<id>.png et live/<id>.html), utilisées par les signatures
+# de l'équipe (Mac et iPhone) : elles suivent l'actualité du jour ou l'actualité choisie pour la personne.
+LIVE = ACTU.parent / "live"
+pf = LIVE / "personnes.json"
+if pf.exists():
+    personnes = json.loads(pf.read_text(encoding="utf-8"))
+    for pid, cfg in personnes.items():
+        mode = (cfg or {}).get("mode")
+        cid = c["id"] if mode == "auto" else (cfg.get("campagne") if mode == "fixe" else None)
+        camp = next((x for x in camps if x["id"] == cid), None)
+        src = ACTU / "bannieres" / (f"{cid}.png" if camp else "_slogan.png")
+        if src.exists():
+            shutil.copyfile(src, LIVE / f"{pid}.png")
+        lien_p = html.escape(camp["lien"] if camp else "https://www.initiatives-coeur.fr", quote=True)
+        (LIVE / f"{pid}.html").write_text(
+            f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+            f'<meta http-equiv="refresh" content="0; url={lien_p}"><title>Initiatives-Cœur</title></head>'
+            f'<body><p><a href="{lien_p}">Initiatives-Cœur</a></p></body></html>\n', encoding="utf-8")
+
 print("Actualité du", TODAY, ":", c["id"])

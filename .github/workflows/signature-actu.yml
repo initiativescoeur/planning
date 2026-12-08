@@ -7,6 +7,7 @@ on:
     paths:
       - "signature/actu/campagnes.json"
       - "signature/actu/bannieres/**"
+      - "signature/live/personnes.json"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +28,7 @@ jobs:
         run: |
           git config user.name "signature-actu"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add signature/actu
+          git add signature/actu signature/live 2>/dev/null || git add signature/actu
           if git diff --cached --quiet; then echo "Rien à changer"; exit 0; fi
           git commit -m "Signature : actualité du jour"
-          git push
+          git pull --rebase origin main && git push

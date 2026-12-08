@@ -27,21 +27,25 @@
       headers: Object.assign({ Authorization: 'Bearer ' + S.jeton, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opts.headers || {})
     }));
   }
+  const PUB = 'initiativescoeur/planning';
   const chemin = p => p.split('/').map(encodeURIComponent).join('/');
-  async function lire(p) {
-    const r = await api('repos/' + DEPOT + '/contents/' + chemin(p) + '?ref=main&t=' + Date.now());
+  async function lireR(depot, p) {
+    const r = await api('repos/' + depot + '/contents/' + chemin(p) + '?ref=main&t=' + Date.now());
     if (r.status === 404) return null;
     if (!r.ok) throw new Error('GitHub ' + r.status);
     return r.json();
   }
-  async function ecrire(p, b64, message) {
-    const ex = await lire(p);
+  async function ecrireR(depot, p, b64, message, siDifferent) {
+    const ex = await lireR(depot, p);
+    if (siDifferent && ex && (ex.content || '').replace(/\s/g, '') === b64) return null;
     const body = { message, content: b64, branch: 'main' };
     if (ex) body.sha = ex.sha;
-    const r = await api('repos/' + DEPOT + '/contents/' + chemin(p), { method: 'PUT', body: JSON.stringify(body) });
+    const r = await api('repos/' + depot + '/contents/' + chemin(p), { method: 'PUT', body: JSON.stringify(body) });
     if (!r.ok) { const t = await r.text(); throw new Error('GitHub ' + r.status + ' ' + t.slice(0, 160)); }
     return r.json();
   }
+  const lire = p => lireR(DEPOT, p);
+  const ecrire = (p, b64, m) => ecrireR(DEPOT, p, b64, m);
 
   /* ---------- fichier .mailsignature ---------- */
   function quotedPrintable(str) {
@@ -92,6 +96,7 @@
       let id = null; try { id = localStorage.getItem(LS_COURANT); } catch (e) { }
       selectionner(personne(id) ? id : equipe.personnes[0].id);
       afficherBloc('liste');
+      if (window.innerWidth < 900) { const t = document.querySelector('.onglets button[data-t="equipe"]'); if (t) t.click(); }
     } catch (e) {
       afficherBloc('erreur', e.message);
     } finally { chargement = false; }
@@ -135,7 +140,7 @@
     const opts = $('#eqMacPersonne'); const avant = opts.value; opts.innerHTML = '';
     equipe.personnes.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = (p.etat.profil && p.etat.profil.nom) || p.id; opts.appendChild(o); });
     opts.value = personne(avant) ? avant : courant;
-    commande();
+    commande(); remplirVadrouille(); apercuIphone();
   }
   $('#personne').addEventListener('change', e => {
     if (e.target.value === '+') { e.target.value = courant; ouvrirAjout(); return; }
@@ -169,7 +174,7 @@
     for (const id of ids) {
       const p = personne(id);
       if (p.etat.profil && p.etat.profil.photo && p.etat.profil.photo.startsWith('data:')) throw new Error('la photo de ' + (p.etat.profil.nom || id) + ' n’est pas encore en ligne (onglet Contenu › Mettre la photo en ligne)');
-      const html = SIG.rendre(p.etat, S.camps(), {});
+      const html = SIG.rendre(p.etat, S.camps(), { personne: id });
       const version = await empreinte(html);
       if (version !== p.version) {
         await ecrire('sig/' + id + '.mailsignature', S.b64utf8(fichierMail(html)), message || ('Signature de ' + (p.etat.profil.nom || id)));
@@ -181,7 +186,37 @@
     }
     garderBrouillons();
     await ecrire('equipe.json', S.b64utf8(JSON.stringify(equipe, null, 2) + '\n'), message || 'Signatures de l’équipe : réglages');
+    await publierLive(ids);
   }
+
+  /* Bannière « vivante » de chaque personne : une image et un lien publics à adresse fixe (live/<id>.png et .html),
+     remplacés ici et chaque matin. Les signatures (Mac et iPhone) les appellent : la bannière change à distance. */
+  const redirection = lien => {
+    const l = String(lien).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex">' +
+      '<meta http-equiv="refresh" content="0; url=' + l + '"><title>Initiatives-Cœur</title></head>' +
+      '<body><p><a href="' + l + '">Initiatives-Cœur</a></p></body></html>\n';
+  };
+  function campagneDe(p) {
+    const data = S.campagnes || { campagnes: S.camps() }, a = (p.etat && p.etat.actu) || {};
+    let cid = null;
+    if (a.mode === 'auto') { const cj = SIG.actuDuJour(data); cid = cj && cj.id; }
+    else if (a.mode === 'fixe') cid = a.id;
+    return (data.campagnes || []).find(x => x.id === cid) || null;
+  }
+  async function publierLive(ids) {
+    const f = await lireR(PUB, 'signature/live/personnes.json');
+    const conf = f ? JSON.parse(S.utf8b64(f.content)) : {};
+    for (const id of ids) {
+      const p = personne(id), a = (p.etat && p.etat.actu) || {}, camp = campagneDe(p);
+      const img = await lireR(PUB, 'signature/actu/bannieres/' + (camp ? camp.id : '_slogan') + '.png');
+      if (img) await ecrireR(PUB, 'signature/live/' + id + '.png', img.content.replace(/\s/g, ''), 'Signature : bannière de ' + id, true);
+      await ecrireR(PUB, 'signature/live/' + id + '.html', S.b64utf8(redirection(camp ? camp.lien : 'https://www.initiatives-coeur.fr')), 'Signature : lien de la bannière de ' + id, true);
+      conf[id] = a.mode === 'auto' ? { mode: 'auto' } : a.mode === 'fixe' ? { mode: 'fixe', campagne: a.id } : { mode: 'aucune' };
+    }
+    await ecrireR(PUB, 'signature/live/personnes.json', S.b64utf8(JSON.stringify(conf, null, 2) + '\n'), 'Signature : bannières de l’équipe', true);
+  }
+  window.STUDIO_SORTIE = () => (equipe && courant ? { personne: courant } : {});
   async function bouton(btn, texte, fn) {
     const t0 = btn.textContent; btn.disabled = true; btn.textContent = texte;
     try { await fn(); } catch (e) { S.toast('Échec : ' + e.message, 6000); }
@@ -286,6 +321,86 @@
     try { await navigator.clipboard.writeText($('#eqCommande').value); S.toast('Commande copiée ✓ Colle-la dans le Terminal du Mac.'); }
     catch (e) { $('#eqCommande').select(); S.toast('Sélectionnée : fais ⌘C'); }
   });
+
+  /* ---------- iPhone ---------- */
+  function versionIphone(p, pourCopie) {
+    const e = S.clone(p.etat); e.modele = 'telephone';
+    return SIG.rendre(e, S.camps(), pourCopie ? { personne: p.id } : {});
+  }
+  function apercuIphone() {
+    const p = equipe && personne(courant), box = $('#eqApercuIphone');
+    if (!box) return;
+    box.innerHTML = p ? versionIphone(p, false) : '';
+    const prenom = p ? ((p.etat.profil && p.etat.profil.nom) || p.id).split(' ')[0] : '';
+    $('#eqCopierIphone').textContent = 'Copier la signature iPhone' + (prenom ? ' de ' + prenom : '');
+  }
+  $('#eqCopierIphone').addEventListener('click', async () => {
+    const p = personne(courant); if (!p) return;
+    if (!p.version) return S.toast('Publie d’abord cette signature (bouton Publier), puis copie-la.', 4500);
+    const html = versionIphone(p, true), tmp = document.createElement('div'); tmp.innerHTML = html;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([tmp.innerText], { type: 'text/plain' }) })]);
+      S.toast('Copiée ✓ Réglages › Apps › Mail › Signature, puis Coller.', 4500);
+    } catch (e) {
+      const box = $('#eqApercuIphone'); box.innerHTML = html;
+      const r = document.createRange(); r.selectNodeContents(box); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      try { document.execCommand('copy'); S.toast('Copiée ✓ Réglages › Apps › Mail › Signature, puis Coller.', 4500); } catch (er) { S.toast('Sélectionne l’aperçu puis Copier'); }
+      sel.removeAllRanges(); apercuIphone();
+    }
+  });
+
+  /* ---------- en vadrouille : changer une bannière ou une variante et publier ---------- */
+  function remplirVadrouille() {
+    if (!equipe) return;
+    const pour = $('#vaPour'), av = pour.value; pour.innerHTML = '';
+    equipe.personnes.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = (p.etat.profil && p.etat.profil.nom) || p.id; pour.appendChild(o); });
+    const tous = document.createElement('option'); tous.value = '*'; tous.textContent = 'Toute l’équipe'; pour.appendChild(tous);
+    pour.value = av && (av === '*' || personne(av)) ? av : courant;
+    const ban = $('#vaBanniere'), bv = ban.value; ban.innerHTML = '';
+    const cj = SIG.actuDuJour(S.campagnes || { campagnes: S.camps() });
+    [['', 'Ne pas changer'], ['auto', 'Automatique' + (cj ? ' (aujourd’hui : ' + cj.titre + ')' : '')]]
+      .concat(S.camps().filter(c => c.active !== false).map(c => ['c:' + c.id, c.titre]))
+      .concat([['aucune', 'Aucune bannière']])
+      .forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; ban.appendChild(o); });
+    ban.value = [...ban.options].some(o => o.value === bv) ? bv : '';
+    const va = $('#vaVariante'), vv = va.value; va.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Ne pas changer'; va.appendChild(o0);
+    Object.keys(equipe.variantes || {}).sort().forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; va.appendChild(o); });
+    va.value = [...va.options].some(o => o.value === vv) ? vv : '';
+    const liste = $('#eqVariantes'); liste.innerHTML = '';
+    Object.keys(equipe.variantes || {}).sort().forEach(n => {
+      const b = document.createElement('span'); b.className = 'badge'; b.style.cssText = 'display:inline-flex;gap:6px;align-items:center;margin:0 6px 6px 0;font-size:12px';
+      b.innerHTML = SIG.esc(n) + ' <a href="#" title="Supprimer cette variante" style="text-decoration:none">✕</a>';
+      b.querySelector('a').addEventListener('click', ev => { ev.preventDefault(); delete equipe.variantes[n]; ecrire('equipe.json', S.b64utf8(JSON.stringify(equipe, null, 2) + '\n'), 'Variante supprimée : ' + n).then(remplirVadrouille).catch(er => S.toast('Échec : ' + er.message)); });
+      liste.appendChild(b);
+    });
+  }
+  $('#vaPublier').addEventListener('click', e => bouton(e.target, 'Publication…', async () => {
+    const pour = $('#vaPour').value, ban = $('#vaBanniere').value, va = $('#vaVariante').value;
+    if (!ban && !va) throw new Error('choisis une bannière ou une variante à appliquer');
+    const ids = pour === '*' ? equipe.personnes.map(p => p.id) : [pour];
+    ids.forEach(id => {
+      const p = personne(id);
+      if (va && equipe.variantes && equipe.variantes[va]) p.etat = Object.assign(S.clone(equipe.variantes[va]), { profil: p.etat.profil });
+      if (ban) {
+        p.etat.actu = Object.assign({}, p.etat.actu || {}, ban === 'auto' ? { mode: 'auto' } : ban === 'aucune' ? { mode: 'aucune' } : { mode: 'fixe', id: ban.slice(2) });
+      }
+      modifie.add(id); brouillons[id] = p.etat;
+    });
+    garderBrouillons();
+    if (ids.includes(courant)) S.charger(personne(courant).etat);
+    await publier(ids, 'En vadrouille : ' + (va || '') + (ban ? ' bannière ' + ban : ''));
+    $('#vaBanniere').value = ''; $('#vaVariante').value = '';
+    S.toast('Publié ✓ Sur iPhone la bannière change tout de suite ; sur Mac, la signature arrive dans la minute.', 5500);
+  }));
+  $('#eqVarianteEnregistrer').addEventListener('click', e => bouton(e.target, 'Enregistrement…', async () => {
+    const nom = $('#eqVarianteNom').value.trim(); if (!nom) throw new Error('donne un nom à la variante');
+    const v = S.clone(S.etat); delete v.profil;
+    equipe.variantes = equipe.variantes || {}; equipe.variantes[nom] = v;
+    await ecrire('equipe.json', S.b64utf8(JSON.stringify(equipe, null, 2) + '\n'), 'Variante d’équipe : ' + nom);
+    $('#eqVarianteNom').value = ''; remplirVadrouille();
+    S.toast('Variante « ' + nom + ' » enregistrée pour toute l’équipe ✓', 4000);
+  }));
 
   /* ---------- connexion depuis l'onglet Équipe ---------- */
   $('#eqConnecter').addEventListener('click', async () => { if (await S.connecter($('#eqJeton').value)) $('#eqJeton').value = ''; });

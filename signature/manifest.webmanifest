@@ -1,0 +1,13 @@
+{
+  "name": "Studio signature Initiatives-Cœur",
+  "short_name": "Signatures",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f3f0",
+  "theme_color": "#f5f3f0",
+  "icons": [
+    { "src": "img/app-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "img/app-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

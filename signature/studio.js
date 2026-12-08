@@ -319,7 +319,7 @@
   $('#vueTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; vue.theme = b.dataset.v; $$('#vueTheme button').forEach(x => x.setAttribute('aria-pressed', x === b)); rendu(); });
 
   /* ---------- copie / export ---------- */
-  const htmlSignature = () => SIG.rendre(etat, camps(), {});
+  const htmlSignature = () => SIG.rendre(etat, camps(), (window.STUDIO_SORTIE && window.STUDIO_SORTIE()) || {});
   function avertir() {
     if (etat.profil.photo && etat.profil.photo.startsWith('data:')) { toast('Attention : la photo n’est pas en ligne, elle ne s’affichera pas chez tes destinataires.', 5000); return true; }
     return false;
@@ -664,6 +664,7 @@
     get etat() { return etat; },
     charger(v) { etat = fusion(DEFAUT, clone(v)); sauver(); remplirChamps(); rendu(); },
     defaut: () => clone(DEFAUT), clone, fusion, toast, rendu, camps,
+    get campagnes() { return camp; },
     get jeton() { return JETON; }, connecter, b64utf8, utf8b64, BASE
   };
 

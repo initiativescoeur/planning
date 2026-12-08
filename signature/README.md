@@ -23,3 +23,14 @@ Aucune donnée personnelle (téléphone, e-mail) n'est stockée ici : le profil 
   - `SignatureIC.applescript` : app restée ouverte, vérifie chaque minute ; relance Mail seulement si aucun message n'est en cours de rédaction.
   - `sync.sh` : télécharge la nouvelle signature (clé de lecture), remplace le fichier de la signature Mail et le verrouille.
   - Diagnostic sur un Mac : `zsh ~/Library/Application\ Support/SignatureIC/sync.sh etat`
+
+## iPhone et bannières « vivantes »
+
+- `live/<id>.png` et `live/<id>.html` : la bannière et son lien propres à chaque personne, à adresse fixe.
+  Remplacés à chaque publication depuis le studio et chaque matin par le workflow (suivant `live/personnes.json`,
+  sans donnée personnelle). Les signatures de l'équipe (Mac et iPhone) les appellent : la bannière change à distance,
+  y compris dans les mails déjà envoyés.
+- Modèle « iPhone » (sans tableau) : à coller une fois dans Réglages › Apps › Mail › Signature.
+- Panneau « En vadrouille » (onglet Équipe) : changer la bannière ou appliquer une variante d'équipe à une personne
+  ou à toute l'équipe, depuis le téléphone. Le studio s'installe sur l'écran d'accueil (Partager › Sur l'écran d'accueil).
+- `actu/bannieres/_slogan.png` : image affichée sur iPhone quand une personne n'a pas de bannière.
