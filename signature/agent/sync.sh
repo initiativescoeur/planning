@@ -4,6 +4,7 @@
 #   sync.sh check    → « rien », « pret » (nouvelle signature téléchargée) ou « erreur:… »
 #   sync.sh install  → installe la signature téléchargée (Mail doit être fermé) → « ok » ou « erreur:… »
 #   sync.sh etat     → diagnostic lisible
+#   sync.sh message <code> / titre → textes affichés par l'app
 
 D="$HOME/Library/Application Support/SignatureIC"
 [[ -r "$D/config" ]] || { echo "erreur:config"; exit 0; }
@@ -90,6 +91,10 @@ case "${1:-check}" in
       ok) echo "Ta signature mail vient d'être mise à jour." ;;
       erreur:acces) echo "Autorise « Signature IC » dans Réglages Système › Confidentialité et sécurité › Accès complet au disque." ;;
       erreur:signature) echo "Dans Mail › Réglages › Signatures, crée une signature nommée « $NOM » et choisis-la pour ton compte." ;;
+      a-jour) echo "Ta signature est déjà la dernière publiée dans le Studio. Si tu viens de la modifier, clique d'abord sur Publier dans le Studio, puis réessaie dans quelques secondes." ;;
+      brouillons) echo "Un message est en cours de rédaction. Pour prendre la nouvelle signature, Mail doit redémarrer : il te proposera d'enregistrer ce message dans Brouillons." ;;
+      erreur:mail-ouvert) echo "Mail ne s'est pas fermé. La nouvelle signature s'appliquera toute seule dès que Mail aura redémarré." ;;
+      erreur:reseau) echo "GitHub ne répond pas pour le moment (connexion Internet ?). Réessaie dans un instant." ;;
       *) echo "La mise à jour automatique de la signature rencontre un problème (${2:-inconnu})." ;;
     esac
     ;;

@@ -34,3 +34,14 @@ Aucune donnée personnelle (téléphone, e-mail) n'est stockée ici : le profil 
 - Panneau « En vadrouille » (onglet Équipe) : changer la bannière ou appliquer une variante d'équipe à une personne
   ou à toute l'équipe, depuis le téléphone. Le studio s'installe sur l'écran d'accueil (Partager › Sur l'écran d'accueil).
 - `actu/bannieres/_slogan.png` : image affichée sur iPhone quand une personne n'a pas de bannière.
+
+## Menu « Changement de signature » dans Mail (Mac)
+
+L'installateur ajoute deux scripts dans `~/Library/Scripts/Applications/Mail/`, visibles dans le menu des scripts
+(à activer une fois : Éditeur de script › Réglages › Général › « Afficher le menu des scripts dans la barre des menus ») :
+
+- **Changement de signature** : crée `SignatureIC/demande` et rouvre l'app « Signature IC », qui applique aussitôt la
+  dernière signature publiée. Si un message est en cours, elle demande avant de relancer Mail (qui propose de l'enregistrer).
+- **Ouvrir le Studio signature** : ouvre le studio dans le navigateur.
+
+Les scripts ne touchent pas eux-mêmes aux fichiers de Mail : c'est l'app « Signature IC », qui a l'accès complet au disque, qui fait le travail.
