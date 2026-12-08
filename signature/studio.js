@@ -96,7 +96,9 @@
   function remplirChamps() {
     $$('[data-k]').forEach(el => {
       const v = lire(etat, el.dataset.k);
-      if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v;
+      if (el.type === 'checkbox') el.checked = !!v;
+      else if (el.dataset.k === 'profil.photo' && String(v || '').startsWith('data:')) { el.value = ''; el.placeholder = 'Photo importée (pas encore en ligne)'; }
+      else { el.value = v == null ? '' : v; if (el.dataset.k === 'profil.photo') el.placeholder = 'https://…/photo.png'; }
     });
     $$('[data-seg]').forEach(seg => {
       const v = lire(etat, seg.dataset.seg);
@@ -178,37 +180,129 @@
     const r = $('#photoApercu'), src = etat.profil.photo;
     r.style.backgroundImage = src ? `url("${src.replace(/"/g, '%22')}")` : '';
     r.textContent = src ? '' : '👤';
+    $('#photoRecadrer').style.display = src ? '' : 'none';
+    $('#photoRetirer').style.display = src ? '' : 'none';
     $('#photoInfo').textContent = src && src.startsWith('data:')
-      ? "Photo visible ici seulement : pour qu'elle s'affiche chez tes destinataires, connecte GitHub dans l'onglet Actualité, puis réimporte-la."
+      ? "Photo visible ici seulement : pour qu'elle s'affiche chez tes destinataires, connecte GitHub dans l'onglet Actualité puis valide de nouveau le recadrage, ou envoie-la à Claude pour qu'il la mette en ligne."
       : '';
   }
   $('#photoChoisir').addEventListener('click', () => $('#photoFichier').click());
-  $('#photoRetirer').addEventListener('click', () => { etat.profil.photo = ''; remplirChamps(); changer(); });
+  $('#photoRetirer').addEventListener('click', () => { etat.profil.photo = ''; source = null; remplirChamps(); changer(); });
   $('#photoFichier').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f) return;
-    const img = await chargerImage(URL.createObjectURL(f));
-    const S = 240, cv = document.createElement('canvas'); cv.width = cv.height = S;
-    const x = cv.getContext('2d');
-    x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); x.closePath(); x.clip();
-    const k = Math.max(S / img.width, S / img.height), w = img.width * k, h = img.height * k;
-    x.drawImage(img, (S - w) / 2, (S - h) / 2.6, w, h);
-    const data = cv.toDataURL('image/png');
-    e.target.value = '';
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { ouvrirRecadrage(preparer(await chargerImage(URL.createObjectURL(f))), null); }
+    catch (err) { toast('Image illisible : essaie une photo JPEG ou PNG', 4000); }
+  });
+  $('#photoRecadrer').addEventListener('click', async () => {
+    if (source) return ouvrirRecadrage(source.cv, source.reglage);
+    try { ouvrirRecadrage(preparer(await chargerImage(etat.profil.photo)), null); }
+    catch (err) { toast('Réimporte la photo pour la recadrer', 3500); }
+  });
+
+  /* Recadrage : on déplace et on zoome l'image sous un masque rond. */
+  let source = null;            // { cv: image d'origine (réduite), reglage: dernier cadrage }
+  const R = { cv: null, rot: 0, zoom: 1, ox: 0, oy: 0, s0: 1, S: 0, m: 0, C: 0, pointeurs: new Map(), pinch: null };
+  function preparer(img) {
+    const max = 2000, k = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round((img.naturalWidth || img.width) * k); cv.height = Math.round((img.naturalHeight || img.height) * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return cv;
+  }
+  function pivoter(cv, rot) {
+    if (!rot) return cv;
+    const o = document.createElement('canvas'), q = rot % 180 !== 0;
+    o.width = q ? cv.height : cv.width; o.height = q ? cv.width : cv.height;
+    const x = o.getContext('2d'); x.translate(o.width / 2, o.height / 2); x.rotate(rot * Math.PI / 180); x.drawImage(cv, -cv.width / 2, -cv.height / 2);
+    return o;
+  }
+  let vueRot = null;
+  function ouvrirRecadrage(cv, reglage) {
+    R.cv = cv; R.rot = reglage ? reglage.rot : 0;
+    $('#recadrage').hidden = false;
+    requestAnimationFrame(() => {
+      mesurer(); construire();
+      if (reglage) { R.zoom = reglage.zoom; R.ox = reglage.fx * R.S; R.oy = reglage.fy * R.S; }
+      else { R.zoom = 1; centrer(); }
+      $('#zoomPhoto').value = R.zoom; borner(); dessinerCadre();
+    });
+  }
+  function mesurer() { const c = $('#cadre'); R.S = c.clientWidth; R.m = R.S * 0.08; R.C = R.S - 2 * R.m; }
+  function construire() {
+    vueRot = pivoter(R.cv, R.rot);
+    R.s0 = Math.max(R.C / vueRot.width, R.C / vueRot.height);
+    $('#cadreImg').src = vueRot.toDataURL('image/jpeg', 0.9);
+  }
+  const echelle = () => R.s0 * R.zoom;
+  function centrer() { const k = echelle(); R.ox = (R.S - vueRot.width * k) / 2; R.oy = (R.S - vueRot.height * k) / 2.4; }
+  function borner() {
+    const k = echelle(), w = vueRot.width * k, h = vueRot.height * k;
+    R.ox = Math.min(R.m, Math.max(R.m + R.C - w, R.ox));
+    R.oy = Math.min(R.m, Math.max(R.m + R.C - h, R.oy));
+  }
+  function dessinerCadre() {
+    const k = echelle(), i = $('#cadreImg');
+    i.style.width = vueRot.width * k + 'px'; i.style.height = vueRot.height * k + 'px';
+    i.style.transform = `translate(${R.ox}px, ${R.oy}px)`;
+  }
+  function zoomer(z, cx, cy) {
+    z = Math.min(5, Math.max(1, z));
+    cx = cx == null ? R.S / 2 : cx; cy = cy == null ? R.S / 2 : cy;
+    const k1 = echelle(); const ux = (cx - R.ox) / k1, uy = (cy - R.oy) / k1;
+    R.zoom = z; const k2 = echelle();
+    R.ox = cx - ux * k2; R.oy = cy - uy * k2;
+    $('#zoomPhoto').value = z; borner(); dessinerCadre();
+  }
+  $('#zoomPhoto').addEventListener('input', e => zoomer(parseFloat(e.target.value)));
+  $('#tournerPhoto').addEventListener('click', () => { R.rot = (R.rot + 90) % 360; construire(); R.zoom = 1; $('#zoomPhoto').value = 1; centrer(); borner(); dessinerCadre(); });
+  const cadre = $('#cadre');
+  const posLocale = e => { const r = cadre.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cadre.addEventListener('pointerdown', e => { cadre.setPointerCapture(e.pointerId); R.pointeurs.set(e.pointerId, posLocale(e)); cadre.classList.add('prise'); });
+  cadre.addEventListener('pointermove', e => {
+    if (!R.pointeurs.has(e.pointerId)) return;
+    const avant = R.pointeurs.get(e.pointerId), apres = posLocale(e);
+    R.pointeurs.set(e.pointerId, apres);
+    if (R.pointeurs.size === 1) { R.ox += apres[0] - avant[0]; R.oy += apres[1] - avant[1]; borner(); dessinerCadre(); }
+    else if (R.pointeurs.size === 2) {
+      const [a, b] = [...R.pointeurs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (R.pinch) zoomer(R.zoom * d / R.pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      R.pinch = d;
+    }
+  });
+  const lacher = e => { R.pointeurs.delete(e.pointerId); if (R.pointeurs.size < 2) R.pinch = null; if (!R.pointeurs.size) cadre.classList.remove('prise'); };
+  cadre.addEventListener('pointerup', lacher); cadre.addEventListener('pointercancel', lacher);
+  cadre.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = posLocale(e); zoomer(R.zoom * Math.exp(-e.deltaY * 0.0025), x, y); }, { passive: false });
+  window.addEventListener('resize', () => { if ($('#recadrage').hidden) return; const f = [R.ox / R.S, R.oy / R.S]; mesurer(); R.s0 = Math.max(R.C / vueRot.width, R.C / vueRot.height); R.ox = f[0] * R.S; R.oy = f[1] * R.S; borner(); dessinerCadre(); });
+  $('#annulerRecadrage').addEventListener('click', () => { $('#recadrage').hidden = true; });
+  $('#recadrage').addEventListener('click', e => { if (e.target.id === 'recadrage') $('#recadrage').hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#recadrage').hidden) $('#recadrage').hidden = true; });
+  $('#validerRecadrage').addEventListener('click', async () => {
+    const O = 240, out = document.createElement('canvas'); out.width = out.height = O;
+    const x = out.getContext('2d'), k = echelle(), f = O / R.C;
+    x.beginPath(); x.arc(O / 2, O / 2, O / 2, 0, Math.PI * 2); x.closePath(); x.clip();
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(vueRot, (R.ox - R.m) * f, (R.oy - R.m) * f, vueRot.width * k * f, vueRot.height * k * f);
+    source = { cv: R.cv, reglage: { rot: R.rot, zoom: R.zoom, fx: R.ox / R.S, fy: R.oy / R.S } };
+    $('#recadrage').hidden = true;
+    await appliquerPhoto(out.toDataURL('image/png'));
+  });
+  async function appliquerPhoto(data) {
     if (JETON) {
       const nom = 'photos/' + (etat.profil.nom || 'photo').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36) + '.png';
+      etat.profil.photo = data; remplirChamps(); changer();
       toast('Mise en ligne de la photo…');
       try {
         await ecrireFichier(DOSSIER + nom, data.split(',')[1], 'Signature : photo de ' + (etat.profil.nom || 'profil'));
         etat.profil.photo = BASE + nom;
         toast('Photo en ligne. Elle apparaît chez les destinataires d’ici une minute.', 4200);
-      } catch (err) { etat.profil.photo = data; toast('Échec de la mise en ligne : ' + err.message, 5000); }
+      } catch (err) { toast('Échec de la mise en ligne : ' + err.message, 5000); }
     } else {
       etat.profil.photo = data;
-      toast('Photo ajoutée à l’aperçu. Connecte GitHub pour la mettre en ligne.', 4200);
+      toast('Photo recadrée ✓ (visible dans l’aperçu)', 3000);
     }
     if (etat.modele === 'classique') etat.modele = 'portrait';
     remplirChamps(); changer();
-  });
+  }
   function chargerImage(src) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; }); }
 
   /* ---------- aperçu ---------- */

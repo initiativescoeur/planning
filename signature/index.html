@@ -133,6 +133,15 @@ details.admin summary{cursor:pointer;padding:12px 0;font-weight:600}
 .client li{margin:0 0 7px}
 kbd{font-family:inherit;font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px;border:1px solid #e2ded9}
 code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
+.modale{position:fixed;inset:0;background:rgba(20,18,18,.55);display:grid;place-items:center;z-index:60;padding:16px}
+.modale[hidden]{display:none}
+.boite{background:#fff;border-radius:18px;padding:18px 20px;width:min(400px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.cadre{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:12px;background:#2a2a2a;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.cadre.prise{cursor:grabbing}
+.cadre img{position:absolute;left:0;top:0;max-width:none;pointer-events:none;-webkit-user-drag:none}
+.cadre .masque{position:absolute;inset:8%;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);outline:2px solid rgba(255,255,255,.9);pointer-events:none}
+.zoom{display:flex;align-items:center;gap:10px;margin:14px 0 4px;color:var(--gris);font-weight:700}
+.zoom input{flex:1;accent-color:var(--rouge)}
 @media (max-width:900px){
   .grille{grid-template-columns:1fr;padding:12px;gap:14px}
   .scene{position:static;order:-1}
@@ -193,6 +202,7 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
           <label class="champ" style="margin-bottom:6px"><span>Adresse de la photo en ligne</span><input type="url" data-k="profil.photo" placeholder="https://…/photo.png"></label>
           <input type="file" id="photoFichier" accept="image/*" hidden>
           <button class="btn petit" id="photoChoisir">Importer une photo…</button>
+          <button class="btn petit" id="photoRecadrer">Recadrer</button>
           <button class="btn petit lien" id="photoRetirer">Retirer</button>
           <div id="photoInfo" class="note" style="text-align:left;margin:6px 0 0"></div>
         </div>
@@ -385,6 +395,15 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
     <p class="note" id="noteSombre" style="display:none">Aperçu approximatif du mode sombre : chaque messagerie l'adapte un peu différemment. Les pictos noirs y sont peu lisibles, préfère le rouge.</p>
   </section>
 </main>
+<div class="modale" id="recadrage" hidden>
+  <div class="boite" role="dialog" aria-modal="true" aria-labelledby="titreRecadrage">
+    <h3 id="titreRecadrage" style="margin-top:0">Recadrer la photo</h3>
+    <div class="cadre" id="cadre"><img id="cadreImg" alt=""><div class="masque"></div></div>
+    <div class="zoom"><span aria-hidden="true">−</span><input type="range" id="zoomPhoto" min="1" max="5" step="0.01" value="1" aria-label="Zoom"><span aria-hidden="true">+</span><button class="btn petit" id="tournerPhoto" title="Pivoter d’un quart de tour" aria-label="Pivoter">↻</button></div>
+    <p class="note" style="text-align:left;margin:4px 0 14px">Fais glisser la photo pour la placer dans le rond. Zoome avec le curseur, la molette ou deux doigts.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" id="annulerRecadrage">Annuler</button><button class="btn primaire" id="validerRecadrage">Valider</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <script src="modeles.js"></script>
 <script src="studio.js"></script>
