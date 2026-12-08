@@ -1,0 +1,489 @@
+/* Studio signature Initiatives-Cœur — interface. */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const LS = 'sigstudio:v1', LS_JETON = 'sigstudio:jeton';
+  const REPO = 'initiativescoeur/planning', DOSSIER = 'signature/';
+  const BASE = SIG.BASE;
+
+  const DEFAUT = {
+    modele: 'classique',
+    profil: { nom: 'Prénom NOM', titre: 'Fonction', entite: 'Initiatives-Cœur', mobile: '', fixe: '', email: '',
+      site: 'initiatives-coeur.fr', siteUrl: 'https://www.initiatives-coeur.fr', adresse: 'Lorient La Base · 56100 Lorient', libelleAdresse: 'Base', photo: '' },
+    style: { accent: '#BF0C1C', encre: '#1C1B1D', police: 'Helvetica,Arial,sans-serif', taille: 'm', libelles: 'texte', pictos: 'rouge', logo: true, afficherEntite: false },
+    reseaux: {
+      facebook: { on: true, url: 'https://www.facebook.com/initiativescoeur' },
+      instagram: { on: true, url: 'https://www.instagram.com/initiativescoeur/' },
+      linkedin: { on: true, url: 'https://www.linkedin.com/company/initiatives-c%C5%93ur/' },
+      youtube: { on: true, url: 'https://www.youtube.com/user/initiativestv' },
+      tiktok: { on: true, url: 'https://www.tiktok.com/@initiativescoeur' },
+      threads: { on: false, url: 'https://www.threads.net/@initiativescoeur' },
+      x: { on: false, url: 'https://twitter.com/initiativecoeur' }
+    },
+    accroche: { on: true, texte: 'Défier les océans pour sauver les enfants' },
+    bouton: { on: false, texte: 'Suivre Violette en direct', url: 'https://live.initiatives-coeur.fr' },
+    actu: { mode: 'aucune', id: '' },
+    mentions: { eco: false, legal: '' }
+  };
+  const ACCENTS = [
+    ['#BF0C1C', 'Rouge du logo'], ['#EF293B', 'Rouge vif du site'], ['#1C1B1D', 'Noir'], ['#1F3A5F', 'Bleu marine'], ['#0E7C86', 'Océan']
+  ];
+
+  const clone = o => JSON.parse(JSON.stringify(o));
+  function fusion(def, o) {
+    if (o === undefined || o === null) return clone(def);
+    if (typeof def !== 'object' || Array.isArray(def)) return o;
+    const r = {};
+    for (const k of Object.keys(def)) r[k] = fusion(def[k], o[k]);
+    for (const k of Object.keys(o)) if (!(k in r)) r[k] = o[k];
+    return r;
+  }
+  const lire = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+  function ecrire(o, p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => (a[k] = a[k] || {}), o)[last] = v; }
+  const b64utf8 = s => btoa(unescape(encodeURIComponent(s)));
+  const utf8b64 = s => decodeURIComponent(escape(atob(s.replace(/\s/g, ''))));
+
+  /* ---------- état ---------- */
+  let store = { courant: null, variantes: {}, nom: '' };
+  try { store = Object.assign(store, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { }
+  let etat = fusion(DEFAUT, store.courant);
+  let camp = null; // contenu de actu/campagnes.json
+  const vue = { appareil: 'ordi', theme: 'clair' };
+
+  // Lien personnel : #p=… (le profil n'est jamais stocké sur le serveur)
+  if (location.hash.startsWith('#p=')) {
+    try { etat = fusion(DEFAUT, JSON.parse(utf8b64(decodeURIComponent(location.hash.slice(3))))); store.nom = ''; } catch (e) { console.warn(e); }
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  function sauver() { store.courant = etat; try { localStorage.setItem(LS, JSON.stringify(store)); } catch (e) { } }
+
+  /* ---------- toast ---------- */
+  let tt;
+  function toast(m, ms) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms || 2600); }
+
+  /* ---------- rendu ---------- */
+  const camps = () => (camp && camp.campagnes) || [];
+  function rendu() {
+    const dark = vue.theme === 'sombre';
+    $('#signature').innerHTML = SIG.rendre(etat, camps(), { dark });
+    $('#fenetre').classList.toggle('mobile', vue.appareil === 'mobile');
+    $('#fenetre').classList.toggle('sombre', dark);
+    $('#noteSombre').style.display = dark ? 'block' : 'none';
+    ajuster();
+    galerie();
+    majPhoto();
+  }
+  function changer() { sauver(); rendu(); }
+  // Réduit l'aperçu quand la signature dépasse (comme Mail sur iPhone).
+  function ajuster() {
+    const sig = $('#signature'), corps = sig.parentElement, t = sig.firstElementChild;
+    sig.style.zoom = '';
+    if (!t) return;
+    const cs = getComputedStyle(corps), dispo = corps.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const r = t.scrollWidth > dispo ? dispo / t.scrollWidth : 1;
+    if (r < 1) sig.style.zoom = r.toFixed(3);
+    $('#noteZoom').style.display = r < 1 ? 'block' : 'none';
+  }
+  window.addEventListener('resize', ajuster);
+
+  /* ---------- onglets ---------- */
+  $$('.onglets button').forEach(b => b.addEventListener('click', () => {
+    $$('.onglets button').forEach(x => x.setAttribute('aria-selected', x === b));
+    $$('.onglet').forEach(o => o.classList.toggle('actif', o.dataset.t === b.dataset.t));
+  }));
+
+  /* ---------- champs liés ---------- */
+  function remplirChamps() {
+    $$('[data-k]').forEach(el => {
+      const v = lire(etat, el.dataset.k);
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v;
+    });
+    $$('[data-seg]').forEach(seg => {
+      const v = lire(etat, seg.dataset.seg);
+      seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+    });
+    $$('#actuMode input').forEach(r => { r.checked = r.value === etat.actu.mode; });
+    $('#actuFixeChamp').style.display = etat.actu.mode === 'fixe' ? 'block' : 'none';
+    if ($('#actuFixe').options.length) $('#actuFixe').value = etat.actu.id || '';
+    accents(); reseaux();
+  }
+  $$('[data-k]').forEach(el => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    ecrire(etat, el.dataset.k, el.type === 'checkbox' ? el.checked : el.value);
+    changer();
+  }));
+  $$('[data-seg]').forEach(seg => seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    ecrire(etat, seg.dataset.seg, b.dataset.v);
+    seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    changer();
+  }));
+
+  /* ---------- galerie ---------- */
+  function galerie() {
+    const g = $('#galerie');
+    if (!g.children.length) {
+      SIG.MODELES.forEach(m => {
+        const b = document.createElement('button');
+        b.className = 'modele'; b.dataset.m = m.id;
+        b.innerHTML = `<div class="vign"><div></div></div><div class="leg"><b>${m.nom}</b><span>${m.desc}</span></div>`;
+        b.addEventListener('click', () => { etat.modele = m.id; changer(); });
+        g.appendChild(b);
+      });
+    }
+    $$('#galerie .modele').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.m === etat.modele);
+      b.querySelector('.vign>div').innerHTML = SIG.rendre(Object.assign(clone(etat), { modele: b.dataset.m, actu: { mode: 'aucune' }, mentions: {} }), camps());
+    });
+  }
+
+  /* ---------- couleurs ---------- */
+  function accents() {
+    const box = $('#accents'); box.innerHTML = '';
+    ACCENTS.forEach(([c, n]) => {
+      const b = document.createElement('button');
+      b.style.background = c; b.title = n; b.setAttribute('aria-label', n);
+      b.setAttribute('aria-pressed', etat.style.accent.toLowerCase() === c.toLowerCase());
+      b.addEventListener('click', () => { etat.style.accent = c; accents(); changer(); });
+      box.appendChild(b);
+    });
+    const p = document.createElement('input'); p.type = 'color'; p.value = etat.style.accent; p.title = 'Autre couleur';
+    p.addEventListener('input', () => { etat.style.accent = p.value; changer(); });
+    p.addEventListener('change', accents);
+    box.appendChild(p);
+  }
+
+  /* ---------- réseaux ---------- */
+  function reseaux() {
+    const box = $('#reseaux'); box.innerHTML = '';
+    SIG.RESEAUX.forEach(r => {
+      const d = etat.reseaux[r.k] || (etat.reseaux[r.k] = { on: false, url: '' });
+      const row = document.createElement('div'); row.className = 'reseau';
+      row.innerHTML = `<img src="img/r/${etat.style.pictos || 'rouge'}-${r.k}.png" alt=""><b>${r.n}</b><input type="url" value="${SIG.esc(d.url)}" placeholder="Lien vers la page ${r.n}"><label class="sw"><input type="checkbox" ${d.on ? 'checked' : ''}><i></i></label>`;
+      row.querySelector('input[type=url]').addEventListener('input', e => { d.url = e.target.value; changer(); });
+      row.querySelector('input[type=checkbox]').addEventListener('change', e => { d.on = e.target.checked; changer(); });
+      box.appendChild(row);
+    });
+  }
+
+  /* ---------- bouton d'action ---------- */
+  $('#boutonModeles').addEventListener('change', e => {
+    if (!e.target.value) return;
+    const [t, u] = e.target.value.split('|');
+    etat.bouton = { on: true, texte: t, url: u };
+    e.target.value = ''; remplirChamps(); changer();
+  });
+
+  /* ---------- photo ---------- */
+  function majPhoto() {
+    const r = $('#photoApercu'), src = etat.profil.photo;
+    r.style.backgroundImage = src ? `url("${src.replace(/"/g, '%22')}")` : '';
+    r.textContent = src ? '' : '👤';
+    $('#photoInfo').textContent = src && src.startsWith('data:')
+      ? "Photo visible ici seulement : pour qu'elle s'affiche chez tes destinataires, connecte GitHub dans l'onglet Actualité, puis réimporte-la."
+      : '';
+  }
+  $('#photoChoisir').addEventListener('click', () => $('#photoFichier').click());
+  $('#photoRetirer').addEventListener('click', () => { etat.profil.photo = ''; remplirChamps(); changer(); });
+  $('#photoFichier').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = await chargerImage(URL.createObjectURL(f));
+    const S = 240, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const x = cv.getContext('2d');
+    x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); x.closePath(); x.clip();
+    const k = Math.max(S / img.width, S / img.height), w = img.width * k, h = img.height * k;
+    x.drawImage(img, (S - w) / 2, (S - h) / 2.6, w, h);
+    const data = cv.toDataURL('image/png');
+    e.target.value = '';
+    if (JETON) {
+      const nom = 'photos/' + (etat.profil.nom || 'photo').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36) + '.png';
+      toast('Mise en ligne de la photo…');
+      try {
+        await ecrireFichier(DOSSIER + nom, data.split(',')[1], 'Signature : photo de ' + (etat.profil.nom || 'profil'));
+        etat.profil.photo = BASE + nom;
+        toast('Photo en ligne. Elle apparaît chez les destinataires d’ici une minute.', 4200);
+      } catch (err) { etat.profil.photo = data; toast('Échec de la mise en ligne : ' + err.message, 5000); }
+    } else {
+      etat.profil.photo = data;
+      toast('Photo ajoutée à l’aperçu. Connecte GitHub pour la mettre en ligne.', 4200);
+    }
+    if (etat.modele === 'classique') etat.modele = 'portrait';
+    remplirChamps(); changer();
+  });
+  function chargerImage(src) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; }); }
+
+  /* ---------- aperçu ---------- */
+  $('#vueAppareil').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; vue.appareil = b.dataset.v; $$('#vueAppareil button').forEach(x => x.setAttribute('aria-pressed', x === b)); rendu(); });
+  $('#vueTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; vue.theme = b.dataset.v; $$('#vueTheme button').forEach(x => x.setAttribute('aria-pressed', x === b)); rendu(); });
+
+  /* ---------- copie / export ---------- */
+  const htmlSignature = () => SIG.rendre(etat, camps(), {});
+  function avertir() {
+    if (etat.profil.photo && etat.profil.photo.startsWith('data:')) { toast('Attention : la photo n’est pas en ligne, elle ne s’affichera pas chez tes destinataires.', 5000); return true; }
+    return false;
+  }
+  $('#copier').addEventListener('click', async () => {
+    const html = htmlSignature();
+    const tmp = document.createElement('div'); tmp.innerHTML = html; const texte = tmp.innerText;
+    const fini = () => { if (!avertir()) toast('Signature copiée ✓ Colle-la dans ta messagerie.'); };
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([texte], { type: 'text/plain' }) })]);
+        return fini();
+      }
+    } catch (e) { }
+    const zone = $('#signature'), r = document.createRange();
+    const sombre = vue.theme === 'sombre';
+    if (sombre) zone.innerHTML = html;
+    r.selectNodeContents(zone); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    try { document.execCommand('copy'); fini(); } catch (e) { toast('Sélectionne la signature puis ⌘C'); }
+    s.removeAllRanges(); if (sombre) rendu();
+  });
+  $('#copierCode').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(htmlSignature()); if (!avertir()) toast('Code HTML copié ✓'); }
+    catch (e) { toast('Copie impossible dans ce navigateur'); }
+  });
+  $('#telecharger').addEventListener('click', () => {
+    const doc = `<!doctype html>\n<html><head><meta charset="utf-8"><title>Signature ${SIG.esc(etat.profil.nom)}</title></head><body>\n${htmlSignature()}\n</body></html>\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
+    a.download = 'signature-' + (etat.profil.nom || 'initiatives-coeur').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.html';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    avertir();
+  });
+
+  /* ---------- variantes ---------- */
+  function listeVariantes() {
+    const s = $('#variantes'); s.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Signature en cours'; s.appendChild(o0);
+    Object.keys(store.variantes).sort().forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; s.appendChild(o); });
+    s.value = store.nom && store.variantes[store.nom] ? store.nom : '';
+    $('#nomVariante').value = store.nom || '';
+  }
+  $('#variantes').addEventListener('change', e => {
+    const n = e.target.value; if (!n) return;
+    etat = fusion(DEFAUT, clone(store.variantes[n])); store.nom = n;
+    sauver(); remplirChamps(); rendu(); listeVariantes(); toast('Variante « ' + n + ' » chargée');
+  });
+  $('#enregistrer').addEventListener('click', () => {
+    let n = ($('#nomVariante').value || '').trim();
+    if (!n) n = store.nom || ({ classique: 'Nouveaux messages', compacte: 'Réponses' }[etat.modele] || SIG.MODELES.find(m => m.id === etat.modele).nom);
+    store.variantes[n] = clone(etat); store.nom = n; sauver(); listeVariantes(); toast('Variante « ' + n + ' » enregistrée');
+  });
+  $('#supprimer').addEventListener('click', () => {
+    const n = $('#variantes').value; if (!n) return toast('Choisis d’abord une variante');
+    delete store.variantes[n]; if (store.nom === n) store.nom = ''; sauver(); listeVariantes(); toast('Variante supprimée');
+  });
+  $('#lienPerso').addEventListener('click', async () => {
+    const e = clone(etat); if (e.profil.photo && e.profil.photo.startsWith('data:')) e.profil.photo = '';
+    const url = location.origin + location.pathname + '#p=' + encodeURIComponent(b64utf8(JSON.stringify(e)));
+    try { await navigator.clipboard.writeText(url); toast('Lien copié : il rouvre cette signature sur un autre appareil.', 3600); }
+    catch (err) { prompt('Copie ce lien :', url); }
+  });
+
+  /* ---------- actualité ---------- */
+  const aujourdHui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const fmt = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  function statut(c, jour, idJour) {
+    if (!c.active) return ['brouillon', 'Brouillon'];
+    if (c.id === idJour) return ['live', 'En ligne aujourd’hui'];
+    if (c.debut && c.debut > jour) return ['avenir', 'À venir'];
+    if (c.fin && c.fin < jour) return ['passe', 'Passée'];
+    if (!c.debut && !c.fin) return ['', 'Permanente'];
+    return ['', 'En attente'];
+  }
+  async function chargerCampagnes(depuisGithub) {
+    try {
+      if (depuisGithub && JETON) {
+        const f = await lireFichier(DOSSIER + 'actu/campagnes.json');
+        camp = JSON.parse(utf8b64(f.content));
+      } else {
+        const r = await fetch('actu/campagnes.json', { cache: 'no-store' });
+        camp = await r.json();
+      }
+    } catch (e) { camp = camp || { campagnes: [] }; }
+    afficherCampagnes(); rendu();
+  }
+  function afficherCampagnes() {
+    const jour = aujourdHui(), cj = SIG.actuDuJour(camp, jour), idJour = cj && cj.id;
+    const v = Date.now().toString(36).slice(-4);
+    $('#actuJour').innerHTML = cj ? `<div class="camp" style="border:0;padding-top:0"><img src="actu/bannieres/${cj.id}.png?v=${v}" alt=""><div><div class="t">${SIG.esc(cj.titre)}</div><div class="d">Lien : ${SIG.esc(cj.lien)}</div></div></div>` : '';
+    const sel = $('#actuFixe'); sel.innerHTML = '';
+    camps().forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.titre; sel.appendChild(o); });
+    if (etat.actu.id) sel.value = etat.actu.id;
+    const box = $('#campagnes'); box.innerHTML = '';
+    camps().slice().sort((a, b) => (a.debut || '0') < (b.debut || '0') ? -1 : 1).forEach(c => {
+      const [cls, lib] = statut(c, jour, idJour);
+      const d = document.createElement('div'); d.className = 'camp';
+      d.innerHTML = `<img src="actu/bannieres/${c.id}.png?v=${v}" alt="" loading="lazy"><div><div class="t">${SIG.esc(c.titre)}</div><div class="d">${c.debut || c.fin ? 'Du ' + (fmt(c.debut) || '…') + ' au ' + (fmt(c.fin) || '…') : 'Sans date'} · priorité ${c.priorite || 0}</div></div>` +
+        `<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="badge ${cls}">${lib}</span>${JETON ? `<button class="btn petit" data-edit="${c.id}">Modifier</button>` : ''}</div>`;
+      box.appendChild(d);
+    });
+    box.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => editer(b.dataset.edit)));
+  }
+  $$('#actuMode input').forEach(r => r.addEventListener('change', () => {
+    etat.actu.mode = r.value;
+    if (r.value === 'fixe' && !etat.actu.id && camps().length) etat.actu.id = (SIG.actuDuJour(camp) || camps()[0]).id;
+    remplirChamps(); changer();
+  }));
+  $('#actuFixe').addEventListener('change', e => { etat.actu.id = e.target.value; changer(); });
+
+  /* ---------- administration GitHub ---------- */
+  let JETON = '';
+  try { JETON = localStorage.getItem(LS_JETON) || ''; } catch (e) { }
+  async function gh(chemin, opts) {
+    opts = opts || {};
+    return fetch('https://api.github.com/repos/' + REPO + '/' + chemin, Object.assign({}, opts, {
+      headers: Object.assign({ Authorization: 'Bearer ' + JETON, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opts.headers || {})
+    }));
+  }
+  async function lireFichier(p) {
+    const r = await gh('contents/' + p.split('/').map(encodeURIComponent).join('/') + '?ref=main&t=' + Date.now(), { cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    return r.json();
+  }
+  async function ecrireFichier(p, b64, message) {
+    const ex = await lireFichier(p);
+    const body = { message, content: b64, branch: 'main' };
+    if (ex) body.sha = ex.sha;
+    const r = await gh('contents/' + p.split('/').map(encodeURIComponent).join('/'), { method: 'PUT', body: JSON.stringify(body) });
+    if (!r.ok) { const t = await r.text(); throw new Error('GitHub ' + r.status + ' ' + t.slice(0, 140)); }
+    return r.json();
+  }
+  function etatAdmin() {
+    $('#adminConnexion').style.display = JETON ? 'none' : 'block';
+    $('#adminOutils').style.display = JETON ? 'block' : 'none';
+    afficherCampagnes();
+  }
+  $('#connecter').addEventListener('click', async () => {
+    const j = $('#jeton').value.trim(); if (!j) return toast('Colle d’abord ton jeton');
+    JETON = j;
+    try {
+      const r = await gh('');
+      const d = r.ok ? await r.json() : null;
+      if (!d || (d.permissions && !d.permissions.push)) throw new Error(r.status === 401 ? 'jeton refusé' : 'droits d’écriture absents');
+      try { localStorage.setItem(LS_JETON, j); } catch (e) { }
+      $('#jeton').value = ''; toast('Connecté à GitHub ✓'); etatAdmin(); chargerCampagnes(true);
+    } catch (e) { JETON = ''; toast('Connexion impossible : ' + e.message, 4500); }
+  });
+  $('#deconnecter').addEventListener('click', () => { JETON = ''; try { localStorage.removeItem(LS_JETON); } catch (e) { } etatAdmin(); toast('Déconnecté'); });
+
+  /* éditeur d'actualité */
+  let enEdition = null, imagePerso = null;
+  const champsE = ['id', 'titre', 'sousTitre', 'bouton', 'lien', 'debut', 'fin', 'priorite'];
+  function editer(id) {
+    const c = id ? camps().find(x => x.id === id) : { id: '', titre: '', sousTitre: '', bouton: 'Découvrir', lien: 'https://www.initiatives-coeur.fr', debut: '', fin: '', priorite: 5, active: true, forcee: false };
+    enEdition = id || null; imagePerso = null;
+    champsE.forEach(k => { $('#e-' + k).value = c[k] == null ? '' : c[k]; });
+    $('#e-id').disabled = !!id;
+    $('#e-active').checked = c.active !== false; $('#e-forcee').checked = !!c.forcee;
+    $('#e-supprimer').style.display = id ? '' : 'none';
+    $('#editeur').style.display = 'block';
+    dessiner();
+    if (id) chargerImage('actu/bannieres/' + id + '.png?v=' + Date.now()).then(img => { if (enEdition === id) { imagePerso = img; dessiner(); } }).catch(() => { });
+    $('#editeur').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function valeursE() {
+    const c = {};
+    champsE.forEach(k => { c[k] = $('#e-' + k).value.trim(); });
+    c.id = (c.id || c.titre).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    c.priorite = parseInt(c.priorite, 10) || 0;
+    c.active = $('#e-active').checked; c.forcee = $('#e-forcee').checked;
+    if (!c.forcee) delete c.forcee;
+    return c;
+  }
+  ['titre', 'sousTitre', 'bouton'].forEach(k => $('#e-' + k).addEventListener('input', () => { imagePerso = null; dessiner(); }));
+  $('#nouvelle').addEventListener('click', () => editer(null));
+  $('#e-annuler').addEventListener('click', () => { $('#editeur').style.display = 'none'; });
+  $('#e-importer').addEventListener('click', () => $('#e-image').click());
+  $('#e-generer').addEventListener('click', () => { imagePerso = null; dessiner(); });
+  $('#e-image').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; imagePerso = await chargerImage(URL.createObjectURL(f)); e.target.value = ''; dessiner(); });
+
+  function coeur(x, cx, cy, s) {
+    x.beginPath();
+    for (let i = 0; i <= 200; i++) {
+      const t = 2 * Math.PI * i / 200;
+      const px = 16 * Math.pow(Math.sin(t), 3), py = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      i ? x.lineTo(cx + px * s, cy - py * s) : x.moveTo(cx + px * s, cy - py * s);
+    }
+    x.closePath(); x.fill();
+  }
+  function dessiner() {
+    const cv = $('#e-canvas'), x = cv.getContext('2d'), W = 920, H = 184, A = '#BF0C1C';
+    x.clearRect(0, 0, W, H);
+    if (imagePerso) { x.drawImage(imagePerso, 0, 0, W, H); return; }
+    const c = { titre: $('#e-titre').value || 'Titre de l’actualité', sousTitre: $('#e-sousTitre').value, bouton: $('#e-bouton').value || 'Découvrir' };
+    x.fillStyle = A; x.fillRect(0, 0, W, H);
+    x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 3;
+    for (let k = 0; k < 5; k++) {
+      x.beginPath();
+      for (let px = W / 2 - 20; px <= W; px += 3) { const py = H * (0.62 + 0.07 * k) + 16 * Math.sin(px / 95 + k * 0.9); px === W / 2 - 20 ? x.moveTo(px, py) : x.lineTo(px, py); }
+      x.stroke();
+    }
+    x.fillStyle = 'rgba(255,255,255,.07)'; coeur(x, W - 120, H / 2, 5.2);
+    x.fillStyle = '#fff'; coeur(x, 46, 92, 1.15);
+    x.font = '700 24px "DM Sans", Helvetica, Arial, sans-serif';
+    const txt = c.bouton + '  →', tw = x.measureText(txt).width, pw = tw + 44, ph = 52, px1 = W - 40, px0 = px1 - pw, py0 = (H - ph) / 2;
+    x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(px0, py0, pw, ph, ph / 2) : x.rect(px0, py0, pw, ph); x.fill();
+    x.fillStyle = A; x.textBaseline = 'middle'; x.fillText(txt, px0 + 22, py0 + ph / 2 + 1);
+    const maxw = px0 - 82 - 36; let size = 42;
+    for (; size > 26; size--) { x.font = `700 ${size}px "DM Sans", Helvetica, Arial, sans-serif`; if (x.measureText(c.titre).width <= maxw) break; }
+    x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.fillText(c.titre, 82, 88);
+    if (c.sousTitre) {
+      x.font = '400 24px "DM Sans", Helvetica, Arial, sans-serif'; let s = c.sousTitre;
+      while (x.measureText(s).width > maxw && s.length > 10) s = s.slice(0, -2).trim() + '…';
+      x.fillStyle = '#ffebeb'; x.fillText(s, 82, 126);
+    }
+  }
+  if (document.fonts && document.fonts.load) document.fonts.load('700 24px "DM Sans"').then(() => { if ($('#editeur').style.display === 'block') dessiner(); });
+
+  async function publierJour(data, imagesConnues) {
+    const cj = SIG.actuDuJour(data); if (!cj) return;
+    let b64 = imagesConnues && imagesConnues[cj.id];
+    if (!b64) { const f = await lireFichier(DOSSIER + 'actu/bannieres/' + cj.id + '.png'); if (!f) return; b64 = f.content.replace(/\s/g, ''); }
+    await ecrireFichier(DOSSIER + 'actu/banniere.png', b64, 'Signature : actualité du jour (' + cj.id + ')');
+    await ecrireFichier(DOSSIER + 'actu/actuelle.json', b64utf8(JSON.stringify({ id: cj.id, titre: cj.titre, lien: cj.lien, date: aujourdHui() }, null, 2)), 'Signature : actualité du jour');
+    return cj;
+  }
+  $('#e-enregistrer').addEventListener('click', async () => {
+    const c = valeursE();
+    if (!c.id || !c.titre || !c.lien) return toast('Il faut au moins un titre et un lien');
+    const btn = $('#e-enregistrer'); btn.disabled = true; btn.textContent = 'Publication…';
+    try {
+      const f = await lireFichier(DOSSIER + 'actu/campagnes.json');
+      const data = JSON.parse(utf8b64(f.content));
+      if (!enEdition && data.campagnes.some(x => x.id === c.id)) throw new Error('cet identifiant existe déjà');
+      const i = data.campagnes.findIndex(x => x.id === (enEdition || c.id));
+      if (i >= 0) data.campagnes[i] = Object.assign({}, data.campagnes[i], c); else data.campagnes.push(c);
+      if (c.forcee) data.campagnes.forEach(x => { if (x.id !== c.id) delete x.forcee; });
+      const png = $('#e-canvas').toDataURL('image/png').split(',')[1];
+      await ecrireFichier(DOSSIER + 'actu/bannieres/' + c.id + '.png', png, 'Signature : bannière ' + c.id);
+      await ecrireFichier(DOSSIER + 'actu/campagnes.json', b64utf8(JSON.stringify(data, null, 2) + '\n'), 'Signature : actualité ' + c.id);
+      const cj = await publierJour(data, { [c.id]: png });
+      camp = data; $('#editeur').style.display = 'none'; afficherCampagnes(); rendu();
+      toast('Publié ✓ Actualité du jour : ' + (cj ? cj.titre : '—') + '. En ligne d’ici une minute.', 5000);
+    } catch (e) { toast('Échec : ' + e.message, 5000); }
+    btn.disabled = false; btn.textContent = 'Publier';
+  });
+  $('#e-supprimer').addEventListener('click', async () => {
+    if (!enEdition) return;
+    try {
+      const f = await lireFichier(DOSSIER + 'actu/campagnes.json');
+      const data = JSON.parse(utf8b64(f.content));
+      data.campagnes = data.campagnes.filter(x => x.id !== enEdition);
+      await ecrireFichier(DOSSIER + 'actu/campagnes.json', b64utf8(JSON.stringify(data, null, 2) + '\n'), 'Signature : suppression de ' + enEdition);
+      await publierJour(data);
+      camp = data; $('#editeur').style.display = 'none'; afficherCampagnes(); rendu(); toast('Actualité supprimée');
+    } catch (e) { toast('Échec : ' + e.message, 5000); }
+  });
+  $('#publierJour').addEventListener('click', async () => {
+    try {
+      const f = await lireFichier(DOSSIER + 'actu/campagnes.json');
+      const cj = await publierJour(JSON.parse(utf8b64(f.content)));
+      toast('Actualité du jour : ' + (cj ? cj.titre : '—'), 4000);
+    } catch (e) { toast('Échec : ' + e.message, 5000); }
+  });
+
+  /* ---------- démarrage ---------- */
+  remplirChamps(); listeVariantes(); etatAdmin(); rendu(); chargerCampagnes(false);
+})();

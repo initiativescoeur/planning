@@ -1,0 +1,82 @@
+{
+  "defaut": "defier-les-oceans",
+  "campagnes": [
+    {
+      "id": "defier-les-oceans",
+      "titre": "Plus de 500 enfants sauvés",
+      "sousTitre": "Opérés du cœur depuis 2009",
+      "bouton": "Découvrir",
+      "lien": "https://www.initiatives-coeur.fr",
+      "debut": "",
+      "fin": "",
+      "priorite": 0,
+      "active": true
+    },
+    {
+      "id": "violette-en-direct",
+      "titre": "Suivez Violette en direct",
+      "sousTitre": "Position, vitesse et vie à bord en temps réel",
+      "bouton": "Voir le live",
+      "lien": "https://live.initiatives-coeur.fr",
+      "debut": "",
+      "fin": "",
+      "priorite": 0,
+      "active": true
+    },
+    {
+      "id": "ocean-race-2027",
+      "titre": "Violette sur The Ocean Race",
+      "sousTitre": "Auckland → Itajaí → St. Petersburg · printemps 2027",
+      "bouton": "Suivre",
+      "lien": "https://www.initiatives-coeur.fr",
+      "debut": "2027-03-01",
+      "fin": "2027-05-20",
+      "priorite": 5,
+      "active": true
+    },
+    {
+      "id": "kit-pedagogique-2027",
+      "titre": "Kit pédagogique gratuit",
+      "sousTitre": "Carte et maquettes du bateau pour la classe",
+      "bouton": "Commander",
+      "lien": "https://www.initiatives-coeur.fr",
+      "debut": "2027-09-01",
+      "fin": "2027-10-20",
+      "priorite": 4,
+      "active": true
+    },
+    {
+      "id": "transat-cafe-lor-2027",
+      "titre": "Transat Café L'Or 2027",
+      "sousTitre": "Violette s'élance du Havre : suivez la course",
+      "bouton": "Voir le live",
+      "lien": "https://live.initiatives-coeur.fr",
+      "debut": "2027-10-21",
+      "fin": "2027-11-30",
+      "priorite": 6,
+      "active": true
+    },
+    {
+      "id": "nom-sur-le-mat",
+      "titre": "Votre nom sur le mât",
+      "sousTitre": "Embarquez avec Violette pour sauver des enfants",
+      "bouton": "Participer",
+      "lien": "https://initiativescoeur.github.io/nom-sur-le-mat/",
+      "debut": "",
+      "fin": "",
+      "priorite": 3,
+      "active": false
+    },
+    {
+      "id": "vendee-globe-2028",
+      "titre": "Cap sur le Vendée Globe 2028",
+      "sousTitre": "Violette autour du monde pour sauver des enfants",
+      "bouton": "Découvrir",
+      "lien": "https://www.initiatives-coeur.fr",
+      "debut": "2028-09-01",
+      "fin": "2029-03-15",
+      "priorite": 6,
+      "active": true
+    }
+  ]
+}

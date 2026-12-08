@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=https://www.initiatives-coeur.fr">
+<title>Initiatives-Cœur : l'actualité</title>
+<script>
+/* Recalcule l'actualité du jour au cas où la mise à jour automatique aurait du retard. */
+fetch('campagnes.json', {cache: 'no-store'}).then(r => r.json()).then(d => {
+  const t = new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Paris'});
+  const ok = c => c.active && (!c.debut || c.debut <= t) && (!c.fin || t <= c.fin);
+  const best = a => a.sort((x, y) => (y.priorite || 0) - (x.priorite || 0))[0];
+  const c = best(d.campagnes.filter(c => c.forcee && ok(c))) || best(d.campagnes.filter(c => ok(c) && (c.debut || c.fin)))
+    || d.campagnes.find(c => c.id === d.defaut);
+  if (c) location.replace(c.lien);
+}).catch(() => location.replace('https://www.initiatives-coeur.fr'));
+</script></head>
+<body style="font-family:Helvetica,Arial,sans-serif"><p><a href="https://www.initiatives-coeur.fr">Plus de 500 enfants sauvés</a></p></body></html>
