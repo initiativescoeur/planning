@@ -160,7 +160,7 @@
       if (!camp) return '';
       src = c.base + 'actu/bannieres/' + camp.id + '.png'; href = urlHref(camp.lien); alt = camp.titre;
     }
-    const w = a.largeur || 460, h = Math.round(w * 184 / 920);
+    const w = parseInt(a.largeur, 10) || 420, h = Math.round(w * 184 / 920);
     return `<tr><td colspan="3" style="padding:14px 0 0 0;${align === 'center' ? 'text-align:center;' : ''}">` +
       `<a href="${attr(href)}" style="text-decoration:none;"><img src="${attr(src)}" width="${w}" height="${h}" alt="${attr(alt)}" style="display:${align === 'center' ? 'inline-block' : 'block'};border:0;outline:none;width:${w}px;max-width:100%;height:auto;border-radius:8px;"></a></td></tr>`;
   }

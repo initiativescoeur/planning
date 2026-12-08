@@ -22,7 +22,7 @@
     },
     accroche: { on: true, texte: 'Défier les océans pour sauver les enfants' },
     bouton: { on: false, texte: 'Suivre Violette en direct', url: 'https://live.initiatives-coeur.fr' },
-    actu: { mode: 'aucune', id: '' },
+    actu: { mode: 'aucune', id: '', largeur: '420' },
     mentions: { eco: false, legal: '' }
   };
   const ACCENTS = [
@@ -182,10 +182,29 @@
     r.textContent = src ? '' : '👤';
     $('#photoRecadrer').style.display = src ? '' : 'none';
     $('#photoRetirer').style.display = src ? '' : 'none';
-    $('#photoInfo').textContent = src && src.startsWith('data:')
-      ? "Photo visible ici seulement : pour qu'elle s'affiche chez tes destinataires, connecte GitHub dans l'onglet Actualité puis valide de nouveau le recadrage, ou envoie-la à Claude pour qu'il la mette en ligne."
-      : '';
+    const locale = !!(src && src.startsWith('data:'));
+    $('#photoInfo').textContent = locale ? 'Photo visible ici seulement : mets-la en ligne pour que tes destinataires la voient.' : '';
+    $('#photoEnLigne').style.display = locale ? 'block' : 'none';
+    if (!locale) $('#photoCle').style.display = 'none';
   }
+  async function televerserPhoto(data) {
+    const nom = 'photos/' + (etat.profil.nom || 'photo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36) + '.png';
+    const b = $('#photoPublier'); b.disabled = true; b.textContent = 'Mise en ligne…';
+    try {
+      await ecrireFichier(DOSSIER + nom, data.split(',')[1], 'Signature : photo de ' + (etat.profil.nom || 'profil'));
+      etat.profil.photo = BASE + nom;
+      remplirChamps(); changer();
+      toast('Photo en ligne ✓ Elle s’affiche chez tes destinataires d’ici une minute. Recopie ensuite la signature.', 5500);
+    } catch (err) { toast('Échec de la mise en ligne : ' + err.message, 5000); }
+    b.disabled = false; b.textContent = 'Mettre la photo en ligne';
+  }
+  $('#photoPublier').addEventListener('click', () => {
+    if (JETON) return televerserPhoto(etat.profil.photo);
+    $('#photoCle').style.display = 'block'; $('#photoJeton').focus();
+  });
+  $('#photoConnecter').addEventListener('click', async () => {
+    if (await connecter($('#photoJeton').value)) { $('#photoJeton').value = ''; $('#photoCle').style.display = 'none'; televerserPhoto(etat.profil.photo); }
+  });
   $('#photoChoisir').addEventListener('click', () => $('#photoFichier').click());
   $('#photoRetirer').addEventListener('click', () => { etat.profil.photo = ''; source = null; remplirChamps(); changer(); });
   $('#photoFichier').addEventListener('change', async e => {
@@ -287,21 +306,11 @@
     await appliquerPhoto(out.toDataURL('image/png'));
   });
   async function appliquerPhoto(data) {
-    if (JETON) {
-      const nom = 'photos/' + (etat.profil.nom || 'photo').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36) + '.png';
-      etat.profil.photo = data; remplirChamps(); changer();
-      toast('Mise en ligne de la photo…');
-      try {
-        await ecrireFichier(DOSSIER + nom, data.split(',')[1], 'Signature : photo de ' + (etat.profil.nom || 'profil'));
-        etat.profil.photo = BASE + nom;
-        toast('Photo en ligne. Elle apparaît chez les destinataires d’ici une minute.', 4200);
-      } catch (err) { toast('Échec de la mise en ligne : ' + err.message, 5000); }
-    } else {
-      etat.profil.photo = data;
-      toast('Photo recadrée ✓ (visible dans l’aperçu)', 3000);
-    }
+    etat.profil.photo = data;
     if (etat.modele === 'classique') etat.modele = 'portrait';
     remplirChamps(); changer();
+    if (JETON) return televerserPhoto(data);
+    toast('Photo recadrée ✓ Clique sur « Mettre la photo en ligne ».', 3500);
   }
   function chargerImage(src) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; }); }
 
@@ -449,32 +458,51 @@
     $('#adminOutils').style.display = JETON ? 'block' : 'none';
     afficherCampagnes();
   }
-  $('#connecter').addEventListener('click', async () => {
-    const j = $('#jeton').value.trim(); if (!j) return toast('Colle d’abord ton jeton');
-    JETON = j;
+  async function connecter(j) {
+    j = (j || '').trim(); if (!j) { toast('Colle d’abord ta clé GitHub'); return false; }
+    const avant = JETON; JETON = j;
     try {
       const r = await gh('');
       const d = r.ok ? await r.json() : null;
-      if (!d || (d.permissions && !d.permissions.push)) throw new Error(r.status === 401 ? 'jeton refusé' : 'droits d’écriture absents');
+      if (!d || (d.permissions && !d.permissions.push)) throw new Error(r.status === 401 ? 'clé refusée' : 'cette clé n’a pas le droit d’écrire dans le dépôt (es-tu connecté au compte initiativescoeur ?)');
       try { localStorage.setItem(LS_JETON, j); } catch (e) { }
-      $('#jeton').value = ''; toast('Connecté à GitHub ✓'); etatAdmin(); chargerCampagnes(true);
-    } catch (e) { JETON = ''; toast('Connexion impossible : ' + e.message, 4500); }
-  });
+      toast('Connecté à GitHub ✓'); etatAdmin(); chargerCampagnes(true); majPhoto();
+      return true;
+    } catch (e) { JETON = avant; toast('Connexion impossible : ' + e.message, 5000); return false; }
+  }
+  $('#connecter').addEventListener('click', async () => { if (await connecter($('#jeton').value)) $('#jeton').value = ''; });
   $('#deconnecter').addEventListener('click', () => { JETON = ''; try { localStorage.removeItem(LS_JETON); } catch (e) { } etatAdmin(); toast('Déconnecté'); });
 
   /* éditeur d'actualité */
-  let enEdition = null, imagePerso = null;
+  let enEdition = null;
+  const B = { style: 'photo', fond: null, fondSrc: '', fondNouveau: false, zoom: 1, fx: 0.5, fy: 0.5, image: null };
   const champsE = ['id', 'titre', 'sousTitre', 'bouton', 'lien', 'debut', 'fin', 'priorite'];
+  function majStyleE() {
+    $$('#e-style button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === B.style));
+    $('#e-fondOutils').style.display = B.style === 'couleur' ? 'none' : 'flex';
+    $('#e-choisirFond').textContent = B.style === 'image' ? 'Choisir mon image…' : (B.fond ? 'Changer de photo…' : 'Choisir la photo de fond…');
+    $('#e-zoomBloc').style.display = B.style === 'photo' && B.fond ? 'flex' : 'none';
+    $('#e-aide').textContent = B.style === 'photo'
+      ? (B.fond ? 'Fais glisser la photo pour la placer, zoome avec le curseur ou la molette.' : 'Choisis une photo : un dégradé sombre est ajouté à gauche pour que le texte reste lisible.')
+      : B.style === 'image' ? 'Ton image est utilisée telle quelle (idéalement 920 × 184 px, texte compris).' : 'Fond clair et discret, sans photo.';
+    $('#e-canvas').style.cursor = B.style === 'photo' && B.fond ? 'grab' : 'default';
+  }
   function editer(id) {
-    const c = id ? camps().find(x => x.id === id) : { id: '', titre: '', sousTitre: '', bouton: 'Découvrir', lien: 'https://www.initiatives-coeur.fr', debut: '', fin: '', priorite: 5, active: true, forcee: false };
-    enEdition = id || null; imagePerso = null;
+    const c = id ? camps().find(x => x.id === id) : { id: '', titre: '', sousTitre: '', bouton: 'Découvrir', lien: 'https://www.initiatives-coeur.fr', debut: '', fin: '', priorite: 5, active: true, style: 'photo' };
+    enEdition = id || null;
+    Object.assign(B, { style: c.style || 'couleur', fond: null, fondSrc: '', fondNouveau: false, zoom: 1, fx: 0.5, fy: 0.5, image: null });
     champsE.forEach(k => { $('#e-' + k).value = c[k] == null ? '' : c[k]; });
     $('#e-id').disabled = !!id;
     $('#e-active').checked = c.active !== false; $('#e-forcee').checked = !!c.forcee;
     $('#e-supprimer').style.display = id ? '' : 'none';
     $('#editeur').style.display = 'block';
-    dessiner();
-    if (id) chargerImage('actu/bannieres/' + id + '.png?v=' + Date.now()).then(img => { if (enEdition === id) { imagePerso = img; dessiner(); } }).catch(() => { });
+    if (c.style === 'photo' && c.fond && c.fond.src) {
+      Object.assign(B, { zoom: c.fond.zoom || 1, fx: c.fond.fx == null ? 0.5 : c.fond.fx, fy: c.fond.fy == null ? 0.5 : c.fond.fy, fondSrc: c.fond.src });
+      chargerImage(c.fond.src + '?v=' + Date.now()).then(img => { if (enEdition === id) { B.fond = img; $('#e-zoomFond').value = B.zoom; majStyleE(); dessiner(); } }).catch(() => { });
+    }
+    if (c.style === 'image') chargerImage('actu/bannieres/' + id + '.png?v=' + Date.now()).then(img => { if (enEdition === id) { B.image = img; dessiner(); } }).catch(() => { });
+    $('#e-zoomFond').value = B.zoom;
+    majStyleE(); dessiner();
     $('#editeur').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function valeursE() {
@@ -484,14 +512,46 @@
     c.priorite = parseInt(c.priorite, 10) || 0;
     c.active = $('#e-active').checked; c.forcee = $('#e-forcee').checked;
     if (!c.forcee) delete c.forcee;
+    c.style = B.style;
     return c;
   }
-  ['titre', 'sousTitre', 'bouton'].forEach(k => $('#e-' + k).addEventListener('input', () => { imagePerso = null; dessiner(); }));
+  ['titre', 'sousTitre', 'bouton'].forEach(k => $('#e-' + k).addEventListener('input', dessiner));
   $('#nouvelle').addEventListener('click', () => editer(null));
   $('#e-annuler').addEventListener('click', () => { $('#editeur').style.display = 'none'; });
-  $('#e-importer').addEventListener('click', () => $('#e-image').click());
-  $('#e-generer').addEventListener('click', () => { imagePerso = null; dessiner(); });
-  $('#e-image').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; imagePerso = await chargerImage(URL.createObjectURL(f)); e.target.value = ''; dessiner(); });
+  $('#e-style').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; B.style = b.dataset.v; majStyleE(); dessiner(); });
+  $('#e-choisirFond').addEventListener('click', () => $('#e-fond').click());
+  $('#e-fond').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const img = await chargerImage(URL.createObjectURL(f));
+      if (B.style === 'image') B.image = img;
+      else { B.style = 'photo'; B.fond = preparer(img); B.fondNouveau = true; B.zoom = 1; B.fx = 0.5; B.fy = 0.5; $('#e-zoomFond').value = 1; }
+      majStyleE(); dessiner();
+    } catch (err) { toast('Image illisible : essaie une photo JPEG ou PNG', 4000); }
+  });
+  $('#e-zoomFond').addEventListener('input', e => { B.zoom = parseFloat(e.target.value); dessiner(); });
+  (function () {
+    const cv = $('#e-canvas'); let prec = null;
+    cv.style.touchAction = 'none';
+    cv.addEventListener('pointerdown', e => { if (B.style !== 'photo' || !B.fond) return; cv.setPointerCapture(e.pointerId); prec = [e.clientX, e.clientY]; cv.style.cursor = 'grabbing'; });
+    cv.addEventListener('pointermove', e => {
+      if (!prec) return;
+      const k = 920 / cv.clientWidth, g = geoFond();
+      B.fx -= (e.clientX - prec[0]) * k / g.dw; B.fy -= (e.clientY - prec[1]) * k / g.dh;
+      prec = [e.clientX, e.clientY]; dessiner();
+    });
+    const fin = () => { prec = null; cv.style.cursor = B.style === 'photo' && B.fond ? 'grab' : 'default'; };
+    cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+    cv.addEventListener('wheel', e => { if (B.style !== 'photo' || !B.fond) return; e.preventDefault(); B.zoom = Math.min(4, Math.max(1, B.zoom * Math.exp(-e.deltaY * 0.0025))); $('#e-zoomFond').value = B.zoom; dessiner(); }, { passive: false });
+  })();
+  function geoFond() {
+    const W = 920, H = 184, iw = B.fond.width, ih = B.fond.height;
+    const k = Math.max(W / iw, H / ih) * B.zoom, dw = iw * k, dh = ih * k;
+    let ox = W / 2 - B.fx * dw, oy = H / 2 - B.fy * dh;
+    ox = Math.min(0, Math.max(W - dw, ox)); oy = Math.min(0, Math.max(H - dh, oy));
+    B.fx = (W / 2 - ox) / dw; B.fy = (H / 2 - oy) / dh;
+    return { ox, oy, dw, dh };
+  }
 
   function coeur(x, cx, cy, s) {
     x.beginPath();
@@ -505,28 +565,36 @@
   function dessiner() {
     const cv = $('#e-canvas'), x = cv.getContext('2d'), W = 920, H = 184, A = '#BF0C1C';
     x.clearRect(0, 0, W, H);
-    if (imagePerso) { x.drawImage(imagePerso, 0, 0, W, H); return; }
-    const c = { titre: $('#e-titre').value || 'Titre de l’actualité', sousTitre: $('#e-sousTitre').value, bouton: $('#e-bouton').value || 'Découvrir' };
-    x.fillStyle = A; x.fillRect(0, 0, W, H);
-    x.strokeStyle = 'rgba(255,255,255,.10)'; x.lineWidth = 3;
-    for (let k = 0; k < 5; k++) {
-      x.beginPath();
-      for (let px = W / 2 - 20; px <= W; px += 3) { const py = H * (0.62 + 0.07 * k) + 16 * Math.sin(px / 95 + k * 0.9); px === W / 2 - 20 ? x.moveTo(px, py) : x.lineTo(px, py); }
-      x.stroke();
+    if (B.style === 'image') {
+      if (B.image) x.drawImage(B.image, 0, 0, W, H);
+      else { x.fillStyle = '#eeeae6'; x.fillRect(0, 0, W, H); x.fillStyle = '#888'; x.font = '500 26px Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Choisis ton image (920 × 184 px)', W / 2, H / 2); x.textAlign = 'left'; }
+      return;
     }
-    x.fillStyle = 'rgba(255,255,255,.07)'; coeur(x, W - 120, H / 2, 5.2);
-    x.fillStyle = '#fff'; coeur(x, 46, 92, 1.15);
+    const c = { titre: $('#e-titre').value || 'Titre de l’actualité', sousTitre: $('#e-sousTitre').value, bouton: $('#e-bouton').value || 'Découvrir' };
+    const photo = B.style === 'photo';
+    if (photo) {
+      if (B.fond) { const g = geoFond(); x.drawImage(B.fond, g.ox, g.oy, g.dw, g.dh); }
+      else { x.fillStyle = '#34404c'; x.fillRect(0, 0, W, H); }
+      const g = x.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, 'rgba(10,12,18,.80)'); g.addColorStop(.5, 'rgba(10,12,18,.48)'); g.addColorStop(1, 'rgba(10,12,18,.08)');
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+    } else {
+      x.fillStyle = '#F7F3F0'; x.fillRect(0, 0, W, H);
+      x.fillStyle = 'rgba(191,12,28,.06)'; coeur(x, W - 120, H / 2, 5.2);
+      x.fillStyle = A; x.fillRect(0, 0, 6, H);
+    }
+    x.fillStyle = A; coeur(x, 46, 92, 1.15);
     x.font = '700 24px "DM Sans", Helvetica, Arial, sans-serif';
     const txt = c.bouton + '  →', tw = x.measureText(txt).width, pw = tw + 44, ph = 52, px1 = W - 40, px0 = px1 - pw, py0 = (H - ph) / 2;
-    x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(px0, py0, pw, ph, ph / 2) : x.rect(px0, py0, pw, ph); x.fill();
-    x.fillStyle = A; x.textBaseline = 'middle'; x.fillText(txt, px0 + 22, py0 + ph / 2 + 1);
+    x.fillStyle = A; x.beginPath(); x.roundRect ? x.roundRect(px0, py0, pw, ph, ph / 2) : x.rect(px0, py0, pw, ph); x.fill();
+    x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(txt, px0 + 22, py0 + ph / 2 + 1);
     const maxw = px0 - 82 - 36; let size = 42;
     for (; size > 26; size--) { x.font = `700 ${size}px "DM Sans", Helvetica, Arial, sans-serif`; if (x.measureText(c.titre).width <= maxw) break; }
-    x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.fillText(c.titre, 82, 88);
+    x.textBaseline = 'alphabetic'; x.fillStyle = photo ? '#fff' : '#1C1B1D'; x.fillText(c.titre, 82, 88);
     if (c.sousTitre) {
       x.font = '400 24px "DM Sans", Helvetica, Arial, sans-serif'; let s = c.sousTitre;
       while (x.measureText(s).width > maxw && s.length > 10) s = s.slice(0, -2).trim() + '…';
-      x.fillStyle = '#ffebeb'; x.fillText(s, 82, 126);
+      x.fillStyle = photo ? 'rgba(255,255,255,.9)' : '#5F5F5F'; x.fillText(s, 82, 126);
     }
   }
   if (document.fonts && document.fonts.load) document.fonts.load('700 24px "DM Sans"').then(() => { if ($('#editeur').style.display === 'block') dessiner(); });
@@ -548,7 +616,19 @@
       const data = JSON.parse(utf8b64(f.content));
       if (!enEdition && data.campagnes.some(x => x.id === c.id)) throw new Error('cet identifiant existe déjà');
       const i = data.campagnes.findIndex(x => x.id === (enEdition || c.id));
-      if (i >= 0) data.campagnes[i] = Object.assign({}, data.campagnes[i], c); else data.campagnes.push(c);
+      if (B.style === 'photo' && B.fond) {
+        let src = B.fondSrc;
+        if (B.fondNouveau || !src) {
+          const t = document.createElement('canvas'), k = Math.min(1, 1840 / B.fond.width);
+          t.width = Math.round(B.fond.width * k); t.height = Math.round(B.fond.height * k);
+          t.getContext('2d').drawImage(B.fond, 0, 0, t.width, t.height);
+          src = 'actu/fonds/' + c.id + '.jpg';
+          await ecrireFichier(DOSSIER + src, t.toDataURL('image/jpeg', 0.86).split(',')[1], 'Signature : photo de fond ' + c.id);
+        }
+        c.fond = { src, zoom: +B.zoom.toFixed(3), fx: +B.fx.toFixed(4), fy: +B.fy.toFixed(4) };
+      }
+      if (i >= 0) { data.campagnes[i] = Object.assign({}, data.campagnes[i], c); if (!c.fond) delete data.campagnes[i].fond; }
+      else data.campagnes.push(c);
       if (c.forcee) data.campagnes.forEach(x => { if (x.id !== c.id) delete x.forcee; });
       const png = $('#e-canvas').toDataURL('image/png').split(',')[1];
       await ecrireFichier(DOSSIER + 'actu/bannieres/' + c.id + '.png', png, 'Signature : bannière ' + c.id);

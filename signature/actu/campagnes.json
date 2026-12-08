@@ -10,7 +10,8 @@
       "debut": "",
       "fin": "",
       "priorite": 0,
-      "active": true
+      "active": true,
+      "style": "couleur"
     },
     {
       "id": "violette-en-direct",
@@ -21,7 +22,8 @@
       "debut": "",
       "fin": "",
       "priorite": 0,
-      "active": true
+      "active": true,
+      "style": "couleur"
     },
     {
       "id": "ocean-race-2027",
@@ -32,7 +34,8 @@
       "debut": "2027-03-01",
       "fin": "2027-05-20",
       "priorite": 5,
-      "active": true
+      "active": true,
+      "style": "couleur"
     },
     {
       "id": "kit-pedagogique-2027",
@@ -43,7 +46,8 @@
       "debut": "2027-09-01",
       "fin": "2027-10-20",
       "priorite": 4,
-      "active": true
+      "active": true,
+      "style": "couleur"
     },
     {
       "id": "transat-cafe-lor-2027",
@@ -54,7 +58,8 @@
       "debut": "2027-10-21",
       "fin": "2027-11-30",
       "priorite": 6,
-      "active": true
+      "active": true,
+      "style": "couleur"
     },
     {
       "id": "nom-sur-le-mat",
@@ -65,7 +70,8 @@
       "debut": "",
       "fin": "",
       "priorite": 3,
-      "active": false
+      "active": false,
+      "style": "couleur"
     },
     {
       "id": "vendee-globe-2028",
@@ -76,7 +82,8 @@
       "debut": "2028-09-01",
       "fin": "2029-03-15",
       "priorite": 6,
-      "active": true
+      "active": true,
+      "style": "couleur"
     }
   ]
 }
