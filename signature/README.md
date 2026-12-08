@@ -13,3 +13,13 @@
 - `photos/` : photos de profil mises en ligne depuis le studio.
 
 Aucune donnée personnelle (téléphone, e-mail) n'est stockée ici : le profil reste dans le navigateur, ou dans le lien personnel `#p=…`.
+
+## Mode équipe et mise à jour automatique
+
+- Les signatures de l'équipe (coordonnées comprises) sont dans le dépôt **privé** `initiativescoeur/signatures-equipe`, créé et géré par le studio (onglet Équipe) :
+  `equipe.json` (réglages de chacun), `sig/<id>.mailsignature` (fichier prêt pour Mail), `sig/<id>.json` (version), `sig/<id>.html` (aperçu).
+- `agent/` : l'app « Signature IC » installée sur chaque Mac (commande donnée par le studio).
+  - `installer.sh` : télécharge l'agent, crée l'app (osacompile), le démarrage automatique et ouvre l'autorisation « Accès complet au disque ».
+  - `SignatureIC.applescript` : app restée ouverte, vérifie chaque minute ; relance Mail seulement si aucun message n'est en cours de rédaction.
+  - `sync.sh` : télécharge la nouvelle signature (clé de lecture), remplace le fichier de la signature Mail et le verrouille.
+  - Diagnostic sur un Mac : `zsh ~/Library/Application\ Support/SignatureIC/sync.sh etat`

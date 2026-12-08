@@ -73,7 +73,7 @@
     galerie();
     majPhoto();
   }
-  function changer() { sauver(); rendu(); }
+  function changer() { sauver(); rendu(); (window.STUDIO_HOOKS || []).forEach(f => { try { f('change'); } catch (e) { console.error(e); } }); }
   // Réduit l'aperçu quand la signature dépasse (comme Mail sur iPhone).
   function ajuster() {
     const sig = $('#signature'), corps = sig.parentElement, t = sig.firstElementChild;
@@ -435,7 +435,7 @@
   try { JETON = localStorage.getItem(LS_JETON) || ''; } catch (e) { }
   async function gh(chemin, opts) {
     opts = opts || {};
-    return fetch('https://api.github.com/repos/' + REPO + '/' + chemin, Object.assign({}, opts, {
+    return fetch('https://api.github.com/repos/' + REPO + (chemin ? '/' + chemin : ''), Object.assign({}, opts, {
       headers: Object.assign({ Authorization: 'Bearer ' + JETON, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opts.headers || {})
     }));
   }
@@ -467,6 +467,7 @@
       if (!d || (d.permissions && !d.permissions.push)) throw new Error(r.status === 401 ? 'clé refusée' : 'cette clé n’a pas le droit d’écrire dans le dépôt (es-tu connecté au compte initiativescoeur ?)');
       try { localStorage.setItem(LS_JETON, j); } catch (e) { }
       toast('Connecté à GitHub ✓'); etatAdmin(); chargerCampagnes(true); majPhoto();
+      (window.STUDIO_HOOKS || []).forEach(f => { try { f('connexion'); } catch (e) { console.error(e); } });
       return true;
     } catch (e) { JETON = avant; toast('Connexion impossible : ' + e.message, 5000); return false; }
   }
@@ -657,6 +658,14 @@
       toast('Actualité du jour : ' + (cj ? cj.titre : '—'), 4000);
     } catch (e) { toast('Échec : ' + e.message, 5000); }
   });
+
+  /* ---------- passerelle pour le mode équipe (equipe.js) ---------- */
+  window.STUDIO = {
+    get etat() { return etat; },
+    charger(v) { etat = fusion(DEFAUT, clone(v)); sauver(); remplirChamps(); rendu(); },
+    defaut: () => clone(DEFAUT), clone, fusion, toast, rendu, camps,
+    get jeton() { return JETON; }, connecter, b64utf8, utf8b64, BASE
+  };
 
   /* ---------- démarrage ---------- */
   remplirChamps(); listeVariantes(); etatAdmin(); rendu(); chargerCampagnes(false);

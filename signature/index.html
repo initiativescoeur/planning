@@ -162,6 +162,7 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
   <div class="brand"><img src="img/logo-initiatives-coeur.png" alt="Initiatives-Cœur"><div><b>Studio signature</b><span>Signatures mail Initiatives-Cœur</span></div></div>
   <div class="spacer"></div>
   <div class="vars">
+    <span id="personneBloc" style="display:none;align-items:center;gap:6px"><span style="font-size:12px;color:var(--gris)">Signature de</span><select id="personne" aria-label="Personne"></select></span>
     <select id="variantes" aria-label="Variantes enregistrées"></select>
     <input id="nomVariante" class="masquable" type="text" placeholder="Nom de la variante" aria-label="Nom de la variante">
     <button class="btn petit" id="enregistrer" title="Enregistrer cette signature dans ce navigateur">Enregistrer</button>
@@ -178,7 +179,7 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
       <button role="tab" data-t="style" aria-selected="false">Style</button>
       <button role="tab" data-t="reseaux" aria-selected="false">Réseaux</button>
       <button role="tab" data-t="actu" aria-selected="false">Actualité</button>
-      <button role="tab" data-t="installer" aria-selected="false">Installer</button>
+      <button role="tab" data-t="equipe" aria-selected="false">Équipe</button>
     </nav>
 
     <div class="onglet actif" data-t="modele">
@@ -210,7 +211,7 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
             <div id="photoCle" class="encart" style="display:none;margin-top:10px">
               <b>Une clé GitHub, à créer une seule fois :</b>
               <ol style="margin:6px 0 8px;padding-left:18px">
-                <li>Connecté au compte <b>initiativescoeur</b>, ouvre <a href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=Studio%20signature" target="_blank" rel="noopener">ce lien déjà rempli</a>.</li>
+                <li>Connecté au compte <b>initiativescoeur</b>, ouvre <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Studio%20signatures%20equipe" target="_blank" rel="noopener">ce lien déjà rempli</a>.</li>
                 <li>Expiration : <b>1 an</b>, puis <b>Generate token</b> tout en bas. Copie la clé <code>ghp_…</code></li>
                 <li>Colle-la ici :</li>
               </ol>
@@ -308,7 +309,7 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
         <div id="adminConnexion">
           <p class="note" style="text-align:left;margin:0 0 10px">Pour ajouter ou modifier une actualité depuis ici, connecte ton compte GitHub <b>initiativescoeur</b> avec un jeton d'accès. Il reste uniquement dans ce navigateur.</p>
           <ol style="padding-left:18px;margin:0 0 10px;font-size:13px">
-            <li>Connecté au compte <b>initiativescoeur</b>, ouvre <a href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=Studio%20signature" target="_blank" rel="noopener">ce lien déjà rempli</a>.</li>
+            <li>Connecté au compte <b>initiativescoeur</b>, ouvre <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Studio%20signatures%20equipe" target="_blank" rel="noopener">ce lien déjà rempli</a>.</li>
             <li>Expiration : <b>1 an</b>, puis <b>Generate token</b> tout en bas.</li>
             <li>Copie la clé <code>ghp_…</code> et colle-la ici.</li>
           </ol>
@@ -356,8 +357,68 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
       </details>
     </div>
 
-    <div class="onglet" data-t="installer">
-      <div class="encart">Clique sur <b>Copier la signature</b> sous l'aperçu, puis colle-la dans ta messagerie. Les images restent en ligne : elles ne partent pas en pièces jointes.</div>
+    <div class="onglet" data-t="equipe">
+      <div id="eqConnexion" style="display:none">
+        <div class="encart"><b>Les signatures de toute l'équipe, à jour toutes seules.</b> Tu modifies ici la signature d'Elodie, de Silvie, d'Ulysse ou la tienne, tu publies, et leur Mail la reçoit dans la minute.</div>
+        <h3>Connexion</h3>
+        <ol style="padding-left:18px;margin:0 0 10px;font-size:13px">
+          <li>Connecté à GitHub avec le compte <b>initiativescoeur</b>, ouvre <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Studio%20signatures%20equipe" target="_blank" rel="noopener">ce lien déjà rempli</a> (case <b>repo</b> cochée).</li>
+          <li>Expiration : <b>1 an</b>, puis <b>Generate token</b> tout en bas. Copie la clé <code>ghp_…</code></li>
+          <li>Colle-la ici :</li>
+        </ol>
+        <div style="display:flex;gap:8px"><input type="password" id="eqJeton" placeholder="ghp_…" autocomplete="off" style="flex:1;min-width:0;height:38px;border:1px solid var(--ligne);border-radius:10px;padding:0 11px"><button class="btn primaire" id="eqConnecter">Se connecter</button></div>
+      </div>
+      <div id="eqAttente" style="display:none" class="note">Chargement de l'équipe…</div>
+      <div id="eqErreur" style="display:none" class="encart">Impossible de charger l'équipe : <span></span> <button class="btn petit" id="eqReessayer">Réessayer</button></div>
+      <div id="eqPortee" style="display:none" class="encart">Ta clé GitHub ne permet pas de gérer un dépôt privé. Recrée-la avec <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Studio%20signatures%20equipe" target="_blank" rel="noopener">ce lien déjà rempli</a> (case <b>repo</b> cochée), puis colle-la dans Actualité › Gérer les actualités, après t'être déconnecté.</div>
+      <div id="eqCreer" style="display:none">
+        <div class="encart">Les coordonnées de l'équipe seront rangées dans un dépôt GitHub <b>privé</b> (<code>signatures-equipe</code>), lisible seulement par ce studio et par les Mac de l'équipe.</div>
+        <p><button class="btn primaire" id="eqCreerBtn">Créer l'espace équipe</button></p>
+      </div>
+      <div id="eqVide" style="display:none"><p>L'espace équipe est vide.</p><button class="btn primaire" id="eqVideBtn">M'ajouter avec ma signature actuelle</button></div>
+
+      <div id="eqListe" style="display:none">
+        <h3>Équipe</h3>
+        <div id="eqPersonnes"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0">
+          <button class="btn petit" id="eqAjouterOuvrir">+ Ajouter une personne</button>
+          <button class="btn petit lien" id="eqSupprimer">Retirer la personne affichée</button>
+        </div>
+        <div id="eqAjout" style="display:none;margin-top:12px">
+          <div class="duo">
+            <label class="champ"><span>Prénom et nom</span><input type="text" id="eqNouveauNom" placeholder="Silvie NOM"></label>
+            <label class="champ"><span>E-mail</span><input type="email" id="eqNouveauMail" placeholder="prenom@initiatives.fr"></label>
+          </div>
+          <button class="btn primaire petit" id="eqAjouter">Ajouter</button> <button class="btn petit lien" id="eqAjouterAnnuler">Annuler</button>
+          <p class="note" style="text-align:left">Sa signature reprend le modèle et le style de la personne affichée. Tu complètes ensuite sa fonction et son mobile dans Contenu.</p>
+        </div>
+
+        <h3>Pour toute l'équipe</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn petit" id="eqAppliquer">Appliquer ce modèle et ce style à tous</button>
+          <button class="btn petit" id="eqPublierTout">Publier toutes les signatures</button>
+        </div>
+
+        <h3 id="eqMac">Mise à jour automatique sur un Mac</h3>
+        <p style="margin:0 0 8px;font-size:13px">Une seule fois par Mac. Ensuite, chaque publication arrive dans Mail en une minute environ : Mail se relance tout seul, seulement quand aucun message n'est en cours de rédaction.</p>
+        <ol style="padding-left:18px;margin:0;font-size:13px">
+          <li style="margin-bottom:10px"><b>Clé de lecture des Mac</b>, une seule fois pour toute l'équipe : ouvre <a href="https://github.com/settings/personal-access-tokens/new?name=Signatures%20Mac%20equipe&amp;description=Lecture%20des%20signatures%20par%20les%20Mac&amp;target_name=initiativescoeur&amp;expires_in=365&amp;contents=read" target="_blank" rel="noopener">ce lien déjà rempli</a>, choisis <b>Only select repositories › signatures-equipe</b>, puis <b>Generate token</b>. Colle la clé ici :
+            <input type="password" id="eqCleMac" placeholder="github_pat_…" autocomplete="off" style="width:100%;height:36px;border:1px solid var(--ligne);border-radius:9px;padding:0 10px;margin-top:6px"></li>
+          <li style="margin-bottom:10px"><b>Pour qui ?</b>
+            <div class="duo" style="margin-top:6px">
+              <label class="champ"><span>Personne</span><select id="eqMacPersonne"></select></label>
+              <label class="champ"><span>Nom de sa signature dans Mail</span><input type="text" id="eqNomSignature" placeholder="Signature IC"></label>
+            </div>
+            Sur son Mac, dans <b>Mail › Réglages › Signatures</b>, il faut une signature nommée exactement « <b id="eqNomSignatureRappel">Signature IC</b> », choisie pour son compte (son contenu sera remplacé).</li>
+          <li><b>Sur son Mac</b>, ouvre <b>Terminal</b> (Applications › Utilitaires), colle cette commande, Entrée, et suis les deux consignes (autoriser l'accès au disque, puis OK pour contrôler Mail) :
+            <textarea id="eqCommande" readonly rows="4" style="width:100%;margin-top:6px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--ligne);border-radius:9px;padding:8px;resize:vertical"></textarea>
+            <button class="btn petit primaire" id="eqCopierCommande" style="margin-top:6px">Copier la commande</button></li>
+        </ol>
+        <p class="note" style="text-align:left;margin-top:12px"><b>iPhone :</b> sa signature ne peut pas être pilotée à distance. Colle une fois la version « Compacte » avec la bannière automatique (Copier la signature, puis Réglages › Apps › Mail › Signature) : la bannière suivra l'actualité, le reste restera tel quel.</p>
+      </div>
+
+      <details class="client" style="margin-top:18px"><summary>Installer à la main (copier-coller), sans mise à jour automatique</summary>
+        <div style="padding:0 14px 12px">
       <h3>Messageries</h3>
       <details class="client" open><summary>Mail sur Mac</summary><ol>
         <li><b>Mail › Réglages › Signatures</b>, choisis le compte puis la signature (ou crée-en une avec <kbd>+</kbd>).</li>
@@ -387,6 +448,8 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
       <h3>Bon à savoir</h3>
       <p style="margin:0 0 8px">Après un changement de modèle ou de contenu, recolle la signature. Seule la bannière automatique se met à jour sans rien faire.</p>
       <p style="margin:0">Tu peux aussi demander à Claude d'installer une variante directement dans Mail.</p>
+        </div>
+      </details>
     </div>
   </section>
 
@@ -401,10 +464,12 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
       <div class="corps"><p>Bonjour Marie,</p><p>Je te tiens informé de la suite dès que j'ai les dates.</p><p>Bien à toi,</p><div id="signature"></div></div>
     </div>
     <div class="actions">
+      <button class="btn primaire" id="publier" style="display:none">Publier</button>
       <button class="btn primaire" id="copier">Copier la signature</button>
       <button class="btn" id="copierCode">Copier le code HTML</button>
       <button class="btn" id="telecharger">Télécharger</button>
     </div>
+    <p class="note" id="publierInfo"></p>
     <p class="note" id="noteZoom" style="display:none">Aperçu réduit pour tenir sur l’écran, comme le font les messageries des téléphones.</p>
     <p class="note" id="noteSombre" style="display:none">Aperçu approximatif du mode sombre : chaque messagerie l'adapte un peu différemment. Les pictos noirs y sont peu lisibles, préfère le rouge.</p>
   </section>
@@ -421,5 +486,6 @@ code{font-size:12px;background:#f1eeea;border-radius:5px;padding:1px 6px}
 <div class="toast" id="toast"></div>
 <script src="modeles.js"></script>
 <script src="studio.js"></script>
+<script src="equipe.js"></script>
 </body>
 </html>
